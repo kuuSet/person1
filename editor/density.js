@@ -3,18 +3,41 @@
 
   // Three cells per placement step align every wall face with a grid edge.
   const scale=12, step=1/scale, radius=1.35, max=3.5;
-  const colors=Object.freeze(['#93D5FF','#26C5AE','#FFE985','#FF7052']);
-  const levels=[.17,.55,1.1,1.75,2.45,3.2];
+  // Fixed color stops in density units, shared with the legend at every zoom.
+  const palette=[
+    [0,'#98deff'],[.38,'#219fff'],[.85,'#00d9ee'],[1.28,'#00e7b2'],
+    [1.95,'#fff599'],[2.6,'#ffae52'],[max,'#ff604c']
+  ];
+  const colors=Object.freeze(palette.map(([value,hex])=>hex+' '+100*value/max+'%'));
+  const levels=[.12,.36,.7,1.02,1.38,1.78,2.25,2.85,3.25];
   const range=radius*scale, squared=range*range;
 
   // The same transfer function is used for every scene, zoom and instant.
   // A smooth alpha ramp lets low weights fade into the underlying floor.
-  const stops=colors.map(s=>s.slice(1).match(/../g).map(v=>parseInt(v,16)));
+  const stops=palette.map(([,s])=>s.slice(1).match(/../g).map(v=>parseInt(v,16)));
   const ramp=Array.from({length:1025},(_,i)=>{
-    const t=i/1024, f=t*(stops.length-1), k=Math.min(stops.length-2,Math.floor(f));
-    const rgb=stops[k].map((v,c)=>v+(stops[k+1][c]-v)*(f-k));
-    return new Uint8ClampedArray([...rgb,209*(1-Math.exp(-3.6*t*max))]);
+    const value=max*i/1024;
+    const k=palette.findIndex(([v],j)=>j>0&&v>=value)-1;
+    const f=(value-palette[k][0])/(palette[k+1][0]-palette[k][0]);
+    const rgb=stops[k].map((v,c)=>v+(stops[k+1][c]-v)*f);
+    return new Uint8ClampedArray([...rgb,228*(1-Math.exp(-4.3*value))]);
   });
+
+  // A half-metre tile is anchored to the floor. Composite only inside
+  // the density field so the pattern cannot fill empty space or walls.
+  function gridTexture(ctx){
+    const tile=document.createElement('canvas');
+    tile.width=tile.height=60;
+    const g=tile.getContext('2d');
+    g.fillStyle='#e4ffff99';
+    for(let y=10;y<60;y+=20)for(let x=10;x<60;x+=20){
+      g.beginPath();g.arc(x,y,1.6,0,Math.PI*2);g.fill();
+    }
+    g.fillRect(24,29,12,2);g.fillRect(29,24,2,12);
+    const pattern=ctx.createPattern(tile,'repeat');
+    pattern.setTransform(new DOMMatrix().scale(.1));
+    return pattern;
+  }
 
   // Intersect the open source-to-sample segment with each nearby closed
   // rectangle. Touching the source face alone is allowed, crossing a shared
@@ -101,7 +124,7 @@
 
     // Reuse drawing buffers only. The entire scalar field and its contour
     // geometry are recomputed from the supplied frame, including on rewind.
-    let canvas,paint,image,clip;
+    let canvas,paint,image,clip,texture;
     function render(ctx,people,unit){
       const stats=compute(people);
       if(!stats.included)return stats;
@@ -111,6 +134,7 @@
         canvas.height=rows;
         paint=canvas.getContext('2d');
         image=paint.createImageData(cols,rows);
+        texture=gridTexture(ctx);
         clip=new Path2D();
         clip.rect(0,0,cols,rows);
         for(const {left,top,right,bottom} of obstacles)clip.rect(left,top,right-left,bottom-top);
@@ -130,11 +154,21 @@
         ctx.imageSmoothingEnabled=true;
         ctx.imageSmoothingQuality='low'; // Bilinear, without ringing across walls.
         ctx.drawImage(canvas,0,0);
+        if(unit>=40){
+          ctx.globalCompositeOperation='source-atop';
+          ctx.fillStyle=texture;
+          ctx.fillRect(0,0,cols,rows);
+          ctx.globalCompositeOperation='source-over';
+        }
         ctx.lineCap='round';
-        ctx.lineWidth=Math.min(.9,pixel*.38)/pixel;
-        ctx.strokeStyle='rgba(30,139,168,.36)';
+        ctx.lineWidth=Math.min(1.3,pixel*.4)/pixel;
+        ctx.strokeStyle='rgba(1,111,197,.68)';
         ctx.stroke(paths.rim);
-        ctx.strokeStyle='rgba(255,255,251,.72)';
+        ctx.lineWidth=Math.min(2.5,pixel*.56)/pixel;
+        ctx.strokeStyle='rgba(1,88,128,.16)';
+        ctx.stroke(paths.inner);
+        ctx.lineWidth=Math.min(1.05,pixel*.35)/pixel;
+        ctx.strokeStyle='rgba(243,255,255,.91)';
         ctx.stroke(paths.inner);
       }finally{
         ctx.restore();
