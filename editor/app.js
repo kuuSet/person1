@@ -16,7 +16,15 @@
   const draft=()=>history.current;
   const clone=()=>structuredClone(draft());
   let counter=Math.max(13,...draft().items.concat(draft().edges).map(o=>Number(o.id.slice(1))));
-  const newId=prefix=>prefix+String(++counter).padStart(2,'0');
+  function newId(prefix){
+    const used=new Set([...draft().items,...draft().edges].map(o=>o.id));
+    let id;
+    do{
+      counter=counter>=999999999999?1:counter+1;
+      id=prefix+String(counter).padStart(2,'0');
+    }while(used.has(id));
+    return id;
+  }
   let selection=saved?null:'P03',mode='place',source=null,adding=null,gesture=null,visible=true,zoom=1;
   let calculated=null,solution,issues,toastTimer;
   const getItem=id=>byId(draft(),id);
@@ -38,7 +46,7 @@
   }
   function save(){
     if(!allowSave)return;
-    try{localStorage.setItem(key,JSON.stringify(draft()));}
+    try{localStorage.setItem(key,JSON.stringify({version:2,...draft()}));}
     catch{toast('浏览器无法保存，当前修改仅保留在此窗口。',true);}
   }
   function compute(){
@@ -92,6 +100,25 @@
     show(keep);
     save();
   }
+  function openDraft(next){
+    visible=true;mode='place';
+    counter=Math.max(counter,...next.items.concat(next.edges).map(o=>Number(o.id.slice(1))));
+    // Even identical data selected twice needs fresh paths and a new viewport fit.
+    calculated=null;
+    const focus=next.items.length?null:'checks';
+    commit(next,focus,true);
+    $('#inspector').scrollTop=0;
+  }
+  function checkSplit(){
+    const fields=Array.from(document.querySelectorAll('[data-percent]'));
+    if(!fields.some(el=>el.value!==el.defaultValue))return true;
+    if(!split()){
+      toast('请先将分流比例补至 100% 并应用，或按 Esc 取消修改。',true);
+      return false;
+    }
+    applySplit();
+    return true;
+  }
   function travel(action){
     const before=draft();
     clearGesture();
@@ -108,6 +135,8 @@
     const d=clone();
     if(create)d.items.push(candidate);
     else d.items[d.items.findIndex(o=>o.id===candidate.id)]=candidate;
+    const invalid=QueueSim.validate(d);
+    if(invalid||d.items.length>2000){toast(invalid||'物件数量不能超过 2000。',true);return false;}
     commit(d,candidate.id);
     return true;
   }
@@ -155,6 +184,7 @@
   }
   function connect(a,b){
     const next=clone();
+    if(next.edges.length>=4000){cancel();toast('连线数量不能超过 4000。',true);return;}
     const id=newId('L');
     const problem=Domain.connect(next,{id,from:a,to:b,percent:100});
     if(problem){cancel();toast(problem,true);return;}
@@ -196,17 +226,19 @@
   });
   $('#inspector').addEventListener('change',ev=>{
     const el=ev.target,o=getItem(selection);
-    if(!o||!el.name)return;
+    if(!el.name)return;
     const field=el.name;
     const value=field==='name'?el.value:el.valueAsNumber;
-    if(value===o[field])return;
-    const candidate={...o,[field]:value};
-    const error=Domain.validateItem(draft(),candidate);
-    if(error){
-      el.value=o[field];toast(error,true);return;
-    }
+    const current=o||draft();
+    if(value===current[field])return;
     const next=clone();
-    next.items[next.items.findIndex(i=>i.id===candidate.id)]=candidate;
+    if(o)byId(next,o.id)[field]=value;
+    else if(field==='duration'||field==='seed')next[field]=value;
+    else return;
+    const error=(o&&Domain.validateItem(draft(),byId(next,o.id)))||QueueSim.validate(next);
+    if(error){
+      el.value=current[field];toast(error,true);return;
+    }
     // Keep the active control in place across focus changes within the panel.
     history.commit(next);
     el.defaultValue=el.value;
@@ -232,18 +264,30 @@
     ev.preventDefault();
     const create=form.dataset.create==='true',f=form.elements;
     const name=f.roomName.value.trim(),width=f.roomWidth.valueAsNumber,height=f.roomHeight.valueAsNumber;
-    const next=create?{name,width,height,items:[],edges:[]}:Plan.resize(draft(),width,height,name);
+    const next=create?Plan.defaults({name,width,height,items:[],edges:[]}):Plan.resize(draft(),width,height,name);
     const error=!name?'请填写场地名称。':Domain.validateRoom(next);
     if(error){$('#room-error').textContent=error;return;}
-    dialog.close();visible=true;mode='place';commit(next,null,true);
+    if(create){
+      try{Places.switchTo(next,'new');}
+      catch(e){$('#room-error').textContent=e.message;return;}
+    }else{visible=true;mode='place';commit(next,null,true);}
+    dialog.close();
   });
   function act(which){
     const o=getItem(selection);
+    if(['scene','new','edit-room','places','run'].includes(which)&&!checkSplit())return;
     switch(which){
       case 'scene':menu($('#scene-menu').hidden);break;
       case 'new':case 'edit-room':cancel();editRoom(which==='new');break;
       case 'cancel-dialog':dialog.close();break;
-      case 'example':mode='place';visible=true;commit(Plan.example(),'P03',true);break;
+      case 'places':cancel();Places.open();break;
+      case 'run':
+        cancel();
+        if(issues.length){choose('checks');toast('请先补全连线与通路。'+issues[0].message,true);break;}
+        Report.open({current:draft,apply(next){
+          if(next.seed!==draft().seed||next.duration!==draft().duration)commit(next);
+        }});
+        break;
       case 'checks':choose('checks');break;
       case 'place':case 'link':setMode(which);break;
       case 'toggle':visible=!visible;mode='place';cancel();break;
@@ -271,7 +315,7 @@
     return p.x>=0&&p.y>=0&&p.x<=draft().width&&p.y<=draft().height;
   }
   function start(ev){
-    if(ev.button!==0||dialog.open||!ev.isPrimary)return;
+    if(ev.button!==0||$('dialog[open]')||!ev.isPrimary)return;
     if(!ev.target.closest('.scene'))menu(false);
     const tool=ev.target.closest('[data-tool]');
     if(!tool&&!ev.target.closest('#viewport'))return;
@@ -297,7 +341,7 @@
     gesture=g;
   }
   function move(ev){
-    if(dialog.open)return;
+    if($('dialog[open]'))return;
     const p=View.point(ev),g=gesture;
     if(g){
       if(g.pointer!==ev.pointerId)return;
@@ -354,6 +398,10 @@
     if(!b||b.disabled)return;
     if(b.dataset.act!=='scene')menu(false);
     if(b.dataset.act)act(b.dataset.act);
+    else if(b.dataset.template!==undefined){
+      try{Places.switchTo(Scenes.list()[Number(b.dataset.template)],'template');}
+      catch(e){toast(e.message,true);}
+    }
     else if(b.dataset.angle)rotate(Number(b.dataset.angle));
     else if(b.dataset.select)choose(b.dataset.select);
     else if(ev.detail===0){
@@ -367,7 +415,7 @@
     }
   });
   document.addEventListener('keydown',ev=>{
-    if(dialog.open)return;
+    if($('dialog[open]'))return;
     const input=ev.target.matches('input');
     if(ev.key==='Escape'){
       menu(false);
@@ -401,6 +449,7 @@
     }
   });
   View.init();
+  Places.init({current:draft,open:openDraft,rename:name=>commit({...draft(),name}),toast});
   View.resetPreview();
   View.fit(draft(),zoom,true);
   show();

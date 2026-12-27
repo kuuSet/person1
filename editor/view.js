@@ -3,6 +3,11 @@
   const $=s=>document.querySelector(s);
   const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const paths={
+    folder:'M3 5h6l2 3h10v12H3z M3 11h18',
+    save:'M3 3h14l4 4v14H3zM8 3v6h8V3M7 21v-8h10v8',
+    run:'M6 4l13 8-13 8Z',
+    upload:'M12 15V3m-5 5 5-5 5 5M4 14v6h16v-6',
+    download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
     plus:'M4 12h16 M12 4v16',minus:'M4 12h16',down:'m6 9 6 6 6-6',
     pointer:'M4 3l16 8-7 2-3 8Z',link:'M8 5H5a3.5 3.5 0 0 0 0 7h13a3.5 3.5 0 0 1 0 7H6m8-18 4 4-4 4m4-4H7 M6 19a2 2 0 1 1-4 0 2 2 0 0 1 4 0',
     undo:'m8 5-5 5 5 5M3 10h10q8 0 8 9',redo:'m16 5 5 5-5 5m5-5H11q-8 0-8 9',

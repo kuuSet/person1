@@ -1,0 +1,121 @@
+(function(){
+  'use strict';
+  const $=s=>document.querySelector(s);
+  const {icon,esc}=View;
+  const modal=$('#report'),form=$('#run-options'),content=$('#report-content'),error=$('#run-error');
+  const stateLabel={exited:'已离场',waiting:'等待中',serving:'办理中'};
+  const eventLabel={arrival:'到达',wait:'进入队列',start:'开始办理',finish:'办理完成',next:'下一站',exit:'离场'};
+  const visitorNo=id=>'V'+String(id).padStart(4,'0');
+  const pageSize=40;
+  let editor,result,items,selected=0,page=0;
+  function time(t){
+    const seconds=String(t);
+    const [whole,decimal]=seconds.split('.');
+    if(seconds.includes('e'))return seconds+' 秒';
+    return String(Math.floor(t/60)).padStart(2,'0')+':'+String(Number(whole)%60).padStart(2,'0')+(decimal?'.'+decimal:'');
+  }
+  const label=id=>esc(items.get(id).name);
+  function waitTotal(v){
+    let wait=0;
+    for(const e of v.events)if(e.kind==='start')wait+=e.wait;
+    if(v.status==='waiting')wait+=result.cutoff-v.events.at(-1).time;
+    return Number(wait.toFixed(9));
+  }
+  function detail(){
+    const v=result.visitors[selected];
+    if(!v){$('#trace').innerHTML='<p class="empty">暂无访客记录。</p>';return;}
+    const events=v.events.map(e=>{
+      const item=items.get(e.node);
+      const exhibit=item.role==='exhibit';
+      let text=eventLabel[e.kind];
+      if(exhibit&&e.kind==='start')text='开始驻留';
+      if(exhibit&&e.kind==='finish')text='驻留结束';
+      let place=label(e.node);
+      let note='';
+      if(e.kind==='next'){
+        place=label(e.node)+' → '+label(e.to);
+        if(e.roll!==undefined)note='分支 '+e.percent+'% · 抽样值 '+Number(e.roll.toFixed(5))+'%';
+      }
+      if(e.worker)note=(exhibit?'名额 ':'工位 ')+e.worker;
+      if(e.kind==='start')note+=' · 已等 '+e.wait+' 秒';
+      return `<tr><td>${time(e.time)}</td><td>${text}</td><td title="${e.node}${e.to?' → '+e.to:''}">${place}${note?'<small>'+note+'</small>':''}</td></tr>`;
+    }).join('');
+    $('#trace').innerHTML=`<div class="table-head"><h3>${visitorNo(v.id)} · 事件记录</h3><span>${v.events.length} 条</span></div>
+      <div class="scroll-table"><table aria-label="逐人事件记录"><thead><tr><th>分:秒</th><th>事件</th><th>位置与明细</th></tr></thead>
+      <tbody>${events}</tbody></table></div>`;
+  }
+  function table(){
+    const list=result.visitors;
+    const pages=Math.max(1,Math.ceil(list.length/pageSize));
+    const rows=list.slice(page*pageSize,(page+1)*pageSize).map(v=>{
+      const line=`<tr data-visitor="${v.id}" aria-selected="${v.id===selected+1}">
+        <td><button>${visitorNo(v.id)}</button></td>
+        <td><span class="cell-name" title="${v.entry}">${label(v.entry)}</span></td>
+        <td>${time(v.arrival)}</td><td>${waitTotal(v)} s</td>
+        <td class="status-${v.status}">${v.status==='serving'&&items.get(v.node).role==='exhibit'?'驻留中':stateLabel[v.status]}</td></tr>`;
+      return line;
+    }).join('');
+    $('#people').innerHTML=`<div class="table-head"><h3>逐人事件表</h3>
+        <div class="paging"><button aria-label="上一页" data-page="-1" ${page===0?'disabled':''}>${icon('next')}</button>
+        <span>${page+1} / ${pages}</span>
+        <button aria-label="下一页" data-page="1" ${page===pages-1?'disabled':''}>${icon('next')}</button></div></div>
+      <div class="scroll-table"><table aria-label="访客列表"><thead><tr><th>编号</th><th>入口</th><th>到达</th><th>累计等待</th><th>截止状态</th></tr></thead>
+      <tbody>${rows}</tbody></table>${list.length?'':'<p class="empty">截止时刻尚无人到达。</p>'}</div>`;
+    detail();
+  }
+  function showCounts(){
+    const {planned,arrived,pending,waiting,serving,exited}=result.counts;
+    const balanced=planned===pending+arrived&&arrived===waiting+serving+exited;
+    const metric=(title,n)=>`<div><span>${title}</span><strong>${n}</strong></div>`;
+    content.innerHTML=`<div class="reconcile">
+      <div class="table-head"><h3>人数核对 <span>截至 ${time(result.cutoff)}</span></h3>
+        <b class="${balanced?'matched':'error'}">${icon(balanced?'check':'alert')}${balanced?'人数一致':'人数不一致'}</b></div>
+      <div class="counts">${metric('计划',planned)}<i>−</i>${metric('未到达',pending)}<i>=</i>${metric('已到达',arrived)}<i>=</i>
+      ${metric('等待中',waiting)}<i>+</i>${metric('办理中',serving)}<i>+</i>${metric('已离场',exited)}</div></div>
+      <div class="results"><div id="people"></div><div id="trace"></div></div>`;
+    table();
+  }
+  function run(){
+    error.textContent='';
+    content.replaceChildren();
+    try{
+      const d={...editor.current(),duration:form.elements.duration.valueAsNumber,seed:form.elements.seed.valueAsNumber};
+      const invalid=QueueSim.validate(d);
+      if(invalid)throw Error(invalid);
+      editor.apply(d);
+      result=QueueSim.run(d);
+      items=new Map(d.items.map(o=>[o.id,o]));
+      selected=page=0;
+      showCounts();
+    }catch(e){error.textContent=e.message;}
+  }
+  function open(api){
+    editor=api;
+    const d=editor.current();
+    $('#run-name').textContent=d.name;
+    form.elements.duration.value=d.duration;
+    form.elements.seed.value=d.seed;
+    modal.showModal();
+    run();
+  }
+  content.addEventListener('click',ev=>{
+    const row=ev.target.closest('[data-visitor]'),p=ev.target.closest('[data-page]');
+    if(row){
+      selected=Number(row.dataset.visitor)-1;
+      $('#people [aria-selected=true]')?.setAttribute('aria-selected','false');
+      row.setAttribute('aria-selected','true');
+      detail();
+    }else if(p){
+      page+=Number(p.dataset.page);
+      selected=page*pageSize;
+      table();
+    }
+  });
+  form.addEventListener('input',()=>{
+    error.textContent='参数有变动，点击“重新试跑”后应用。';
+    content.replaceChildren();
+  });
+  form.addEventListener('submit',ev=>{ev.preventDefault();run();});
+  modal.addEventListener('close',()=>{result=items=null;content.replaceChildren();});
+  globalThis.Report={open};
+})();

@@ -38,17 +38,23 @@
   function piece(d,o,result,issues){
     const dir=o.angle/90;
     const node=Plan.isNode(o);
+    const capacity=o.role==='exhibit'?'同时接待人数':'并行工位';
     const edges=d.edges.filter(e=>e.from===o.id||e.to===o.id);
     const panel=heading('组件属性','sliders',o.id)+`
       <div class="preview"><img alt="" src="${View.source(o,true)}"></div>
       <div class="actions">${action('rotate','旋转')+action('copy','复制')+action('delete','删除','delete','danger')}</div>
       ${problemList(issues.filter(p=>p.itemId===o.id))}
       ${input('name',o.name,'名称','autocomplete="off"')}
-      ${o.type==='service'?`<div class="field">并行工位<span class="stepper">
+      ${o.type==='entry'?`<section class="arrival"><h3>到达设置</h3>
+        ${input('firstArrival',o.firstArrival,'首位到达时间','type="number" min="0" max="86400" step=".001"','秒')}
+        ${input('interval',o.interval,'到达间隔','type="number" min=".001" max="86400" step=".001"','秒')}
+        ${input('total',o.total,'总人数','type="number" min="0" max="10000" step="1"','人')}
+        </section>`:''}
+      ${o.type==='service'?`<div class="field">${capacity}<span class="stepper">
         <button data-act="fewer" aria-label="减少工位" ${o.workers===1?'disabled':''}>${icon('minus')}</button>
-        <input type="number" name="workers" min="1" step="1" aria-label="并行工位" value="${o.workers}">
+        <input type="number" name="workers" min="1" step="1" aria-label="${capacity}" value="${o.workers}">
         <button data-act="more" aria-label="增加工位">${icon('plus')}</button></span></div>
-        ${input('seconds',o.seconds,'单次时长','type="number" min="0" step="any"','秒')}`:''}
+        ${input('seconds',o.seconds,o.role==='exhibit'?'驻留时间':'单次时长','type="number" min="0" step="any"','秒')}`:''}
       <div class="field"><span>朝向<b>向${names[dir]}</b></span>
         <div class="turns">${names.map((n,i)=>`<button aria-label="向${n}" title="向${n}" aria-pressed="${dir===i}" data-angle="${90*i}" style="--angle:${90*i}deg">${icon('arrow')}</button>`).join('')}</div>
       </div>
@@ -75,16 +81,21 @@
       <section class="overview"><h3>${esc(d.name)}</h3>
       <p>${d.width} × ${d.height} m　·　${d.items.length} 件物品</p>
       ${action('edit-room','编辑场地','edit','border wide')}</section>
-      <section><h3>静态通路</h3>
+      <section><h3>${issues.length?'待补项':'静态通路'}</h3>
       ${problemList(issues)||`<div class="distance">${icon('check')}全部连接均可通行</div>`}
       ${d.edges.map(e=>card(d,e,result)).join('')}
       <small>沿 0.125 m 网格横竖行走，距实体和边界至少 0.25 m。落点与接待点分别距边界和柜台正面 0.5 m。</small>
       </section>
+      <section><h3>排队试跑</h3>
+      ${input('duration',d.duration,'推演时长','type="number" min=".001" max="1440" step=".001"','分钟')}
+      ${input('seed',d.seed,'随机种子','type="number" min="0" max="4294967295" step="1"')}
+      <small>选择入口设置到达时间、间隔和人数。</small></section>
       <section><h3>编辑提示</h3><small>拖入组件，或点选后在场地落位。按 R 旋转，Esc 取消。选择“连线”后依次点选起点和终点，或拖出箭头。点长度可检查与删除连线。</small></section>`;
   }
   function render(d,id,result,issues,keep,editing){
     const o=byId(d,id),e=d.edges.find(z=>z.id===id),panel=document.querySelector('#inspector');
     const scroll=panel.scrollTop;
+    if(editing&&!o)return;
     if(editing && o){
       // Update derived text immediately without replacing inputs between pointerdown and click.
       const shadow=document.createElement('div');

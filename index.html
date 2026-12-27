@@ -6,11 +6,17 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'">
 <title>开场前十五分钟 · 场地编辑器</title>
 <link rel="stylesheet" href="editor/style.css">
+<link rel="stylesheet" href="editor/workspace.css">
 <script defer src="editor/domain.js"></script>
 <script defer src="editor/routing.js"></script>
 <script defer src="editor/plan.js"></script>
+<script defer src="editor/scenes.js"></script>
+<script defer src="editor/queue.js"></script>
+<script defer src="editor/storage.js"></script>
 <script defer src="editor/view.js"></script>
 <script defer src="editor/inspector.js"></script>
+<script defer src="editor/places.js"></script>
+<script defer src="editor/report.js"></script>
 <script defer src="editor/app.js"></script>
 </head>
 <body>
@@ -21,10 +27,12 @@
     <button data-act="scene" class="border" aria-expanded="false" aria-controls="scene-menu" data-icon="shop"><span id="scene-name"></span><i data-icon="down"></i></button>
     <div id="scene-menu" class="popover" hidden>
       <button data-act="edit-room" data-icon="edit">编辑场地名称与尺寸</button>
-      <button data-act="example" data-icon="shop">载入咖啡快闪店</button>
-      <small>替换当前草稿后可撤销</small>
+      <div class="section-title">从场景创建副本</div>
+      <div id="templates"></div>
+      <small>切换时自动保留当前修改</small>
     </div>
   </div>
+  <button data-act="places" data-icon="folder" aria-label="我的场地" title="我的场地 · 保存、导入和导出"><span>我的场地</span></button>
   <div class="spacer"></div>
   <div class="history">
     <button data-act="undo" title="撤销 Ctrl+Z" aria-label="撤销" data-icon="undo"></button>
@@ -35,6 +43,7 @@
     <button data-act="link" data-icon="link" title="连接节点 L">连线</button>
   </div>
   <button data-act="toggle" aria-label="显示顾客动线" title="显示顾客动线"><span>顾客动线</span><i class="switch"></i></button>
+  <button data-act="run" class="primary" data-icon="run" title="排队试跑">排队试跑</button>
 </header>
 <aside id="library" aria-label="组件库">
   <h2 data-icon="box">组件库</h2>
@@ -80,6 +89,43 @@
     <div id="room-error" role="alert"></div>
     <footer><button type="button" data-act="cancel-dialog" class="border">取消</button><button type="submit" class="primary">创建场地</button></footer>
   </form>
+</dialog>
+<dialog id="places" aria-labelledby="places-title">
+  <div class="dialog-head">
+    <h2 id="places-title" data-icon="folder">我的场地</h2>
+    <button aria-label="关闭我的场地" data-close data-icon="close"></button>
+  </div>
+  <div id="current-place"></div>
+  <div class="section-title">本地草稿<span id="places-count"></span>
+    <button data-place="import" data-icon="upload">导入 JSON</button>
+    <input id="import-file" hidden type="file" accept="application/json,.json" aria-label="选择场地 JSON 文件">
+  </div>
+  <div id="places-error" role="alert"></div>
+  <div id="places-list"></div>
+  <small>仅存在本机浏览器。导入将新建副本，跨设备使用请导出 JSON。</small>
+</dialog>
+<dialog id="name-dialog" aria-labelledby="name-title">
+  <form id="name-form">
+    <h2 id="name-title"></h2>
+    <label>场地名称<input name="draftName" required autocomplete="off"></label>
+    <div id="name-error" role="alert"></div>
+    <footer><button type="button" data-close class="border">取消</button><button type="submit" class="primary">保存</button></footer>
+  </form>
+</dialog>
+<dialog id="report" aria-labelledby="run-title">
+  <div class="dialog-head">
+    <h2 id="run-title" data-icon="clock">排队试跑</h2>
+    <span class="subtitle" id="run-name"></span>
+    <button aria-label="关闭试跑" data-close data-icon="close"></button>
+  </div>
+  <form id="run-options" novalidate>
+    <label>推演时长<span class="input"><input name="duration" type="number" step=".001" min=".001" max="1440"><em>分钟</em></span></label>
+    <label>随机种子<span class="input"><input name="seed" type="number" min="0" max="4294967295" step="1"></span></label>
+    <small>步行 0 秒 · 截止时刻计入</small>
+    <button type="submit" class="primary" data-icon="run">重新试跑</button>
+  </form>
+  <div id="run-error" role="alert"></div>
+  <div id="report-content"></div>
 </dialog>
 <noscript>请在浏览器中启用 JavaScript 以编辑场地。</noscript>
 </body>
