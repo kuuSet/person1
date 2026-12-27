@@ -164,12 +164,14 @@
       const dx=[0,1,0,-1][o.angle/90],dy=[-1,0,1,0][o.angle/90];
       const above=o.angle!==0&&px(o.y)>38&&!d.items.some(f=>f!==o&&
         f.x<o.x+o.w&&f.x+f.w>o.x&&f.y<o.y&&px(o.y-f.y-f.h)<41);
-      const pos=door?{x:px(o.x+o.w/2)-dx*unit*.37,y:px(o.y+o.h/2)-dy*unit*.37}:
+      const sideDoor=door&&dx!==0;
+      const pos=sideDoor?{x:px(o.x+o.w/2)+dx*10,y:px(o.y)-24}:
+        door?{x:px(o.x+o.w/2),y:px(o.y+o.h/2)-dy*unit*.37}:
         {x:px(o.x+o.w/2),y:above?px(o.y)-24:px(o.y+o.h/2)};
       const active=chosen&&(chosen.from===o.id||chosen.to===o.id);
       const text=esc(Plan.display(o));
       if(visible||o.id===selected) dots+=`<button data-node="${o.id}" class="anchor ${failedIds.has(o.id)||q.error?'bad':''} ${active?'active':''}" style="${position(q.x,q.y)}" title="${title}" aria-label="${title}"></button>`;
-      dots+=`<button data-node="${o.id}" class="caption ${door?'door':''} ${active?'active':''}" title="${title}" style="left:${pos.x}px;top:${pos.y}px;max-width:${Math.max(64,Math.min(168,px(o.w)-6))}px">${text}</button>`;
+      dots+=`<button data-node="${o.id}" class="caption ${door?'door':''} ${active?'active':''}" title="${title}" style="left:${pos.x}px;top:${pos.y}px;max-width:${sideDoor?104:Math.max(96,Math.min(168,px(o.w)-6))}px">${text}</button>`;
     }
     $('#lines').innerHTML=`<svg class="paths" width="100%" height="100%"><defs>
       <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path fill="#008b80" d="M0 0L10 5L0 10L2 5Z"/></marker>
