@@ -63,6 +63,7 @@ header [data-act=replay]{height:40px;padding-inline:14px}
 #legend .color-bar{height:9px;border-radius:5px;margin:11px 0 5px}
 .scale-labels{display:flex;justify-content:space-between;font:500 11.5px Inter,sans-serif;color:#506978}
 #heat-key{margin-top:16px}
+#heat-key .scale-labels{display:grid;grid-template-columns:2fr 2fr 2fr 1fr auto}
 #density-note,#overflow-count{font-size:12px;color:#526976;margin-top:8px}
 #overflow-count.has-overflow{color:#974712;background:#fff3de;border-radius:7px;padding:6px 9px}
 #person-details>.play-row{height:27px}
@@ -99,7 +100,7 @@ header [data-act=replay]{height:40px;padding-inline:14px}
 #step-curve{stroke:var(--green);stroke-width:1.8;fill:none;vector-effect:non-scaling-stroke}
 #cursor{position:absolute;top:0;bottom:0;width:2px;transform:translateX(-50%);background:#103f4b;pointer-events:none}
 #cursor:after{content:'';width:11px;height:11px;background:#124452;border:2px solid white;border-radius:50%;
-  box-shadow:0 1px 6px #1244524b;position:absolute;bottom:-6px;left:-6.5px}
+  box-shadow:0 1px 6px #1244524b;position:absolute;top:var(--curve-y);left:1px;transform:translate(-50%,-50%)}
 #seek{position:absolute;inset:0 -7px;width:calc(100% + 14px);height:calc(100% + 6px);margin:0;padding:0;opacity:0;cursor:ew-resize}
 #plot:focus-within{outline:1px dashed #568078;outline-offset:3px}
 #plot-axis{display:flex;justify-content:space-between;color:#556f7f;font:500 12px Inter,sans-serif;padding-top:3px}
@@ -133,4 +134,16 @@ header [data-act=replay]{height:40px;padding-inline:14px}
   #stage .zoom,#play-mode{bottom:6px}
   #plot{height:45px}
   #report .counts>div{padding:6px 3px}
+}
+@media(max-height:855px){
+  #play-panel{padding:14px}
+  #population{display:grid;grid-template-columns:repeat(5,1fr);margin:14px 0 10px}
+  #population>div{flex-direction:column;gap:5px;font-size:12px}
+  #population strong{font-size:14px}
+  #population span:before{display:none}
+  #play-panel section{margin-top:10px;padding-top:10px}
+  #legend .color-bar{margin-top:6px}
+  #heat-key{margin-top:10px}
+  #person-card{padding:8px 10px}
+  #person-card .play-row{min-height:23px}
 }

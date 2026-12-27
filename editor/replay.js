@@ -9,12 +9,12 @@
   const fmt=t=>String(Math.floor(Math.round(t)/60)).padStart(2,'0')+':'+String(Math.round(t)%60).padStart(2,'0');
   const name=id=>esc(Plan.display(Plan.byId(session.draft,id)));
   const getPerson=()=>frame.people.find(p=>p.id===selected);
+  const curveY=n=>59-57*n/Math.max(model.exits.length,1);
   function createCurve(){
     const {exits,cutoff}=model;
-    const h=Math.max(exits.length,1);
     let d='M0 59';
     exits.forEach((t,i)=>{
-      if(exits[i+1]!==t)d+=' H'+(1000*t/cutoff)+' V'+(59-57*(i+1)/h);
+      if(exits[i+1]!==t)d+=' H'+(1000*t/cutoff)+' V'+curveY(i+1);
     });
     d+=' H1000';
     $('#step-curve').setAttribute('d',d);
@@ -64,6 +64,7 @@
     $('#clock-now').textContent=fmt(frame.time);
     $('#exit-count').textContent=counts.exited+' 人';
     $('#cursor').style.left=100*frame.time/model.cutoff+'%';
+    $('#cursor').style.setProperty('--curve-y',100*curveY(counts.exited)/60+'%');
     seek.value=frame.time;
     seek.setAttribute('aria-valuetext',fmt(frame.time));
     $('#density-note').textContent=`计入 ${included} 人 · 半径 ${Density.radius} m · 网格 1/12 m`;
@@ -131,6 +132,7 @@
     $('#wait-colors').style.background='linear-gradient(90deg,'+ReplayMap.ramp.join(',')+')';
     $('#density-colors').style.background='linear-gradient(90deg,'+Density.colors.join(',')+')';
     modal.showModal();
+    $('#play-panel').scrollTop=0;
     map=ReplayMap.create(draft);
     map.scale(resume?.zoom||1);
     if(resume)map.pan(resume.x,resume.y);
