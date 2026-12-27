@@ -90,7 +90,7 @@
       return `<button class="piece ${o.type} ${node?'node':''} ${sourceId===o.id?'from':''} ${problem?'problem':''}" data-item="${o.id}" title="${title}" aria-label="${title}" aria-pressed="${selected===o.id}" style="${frame(o)}">${sprite(o)}</button>`;
     }).join('');
     const o=Plan.byId(d,selected);
-    $('#focus').innerHTML=o?`<div class="outline" style="${frame(o)}"><b></b><b></b><b></b><b></b>
+    $('#focus').innerHTML=o?`<div class="outline" data-handle="${o.id}" style="${frame(o)}"><b></b><b></b><b></b><b></b>
         <span class="direction d${o.angle}"></span></div>`:'';
     board.classList.toggle('linking',mode==='link');
     document.querySelectorAll('[data-tool]').forEach(el=>el.setAttribute('aria-pressed',String(o?.type===el.dataset.tool)));
@@ -105,6 +105,27 @@
     }
     return seg;
   }
+  // Keep length badges away from objects, terminal markers and other badges.
+  function badgePosition(d,anchors,used,x,y,vertical,w){
+    const candidates=vertical?[[w/2+12,0],[-w/2-12,0]]:[[0,-22],[0,22]];
+    for(let i=1;i<=6;i++){
+      for(const sign of [-1,1])for(const side of [-1,1]){
+        candidates.push([sign*(w/2+12),side*i*28],[sign*i*28,side*22]);
+      }
+    }
+    let best=null,min=Infinity;
+    for(const [dx,dy] of candidates){
+      const a=Math.max(0,Math.min(px(d.width),x+dx)),b=Math.max(0,Math.min(px(d.height),y+dy));
+      const near=Object.values(anchors).some(q=>Math.abs(px(q.x)-a)<w/2+10&&Math.abs(px(q.y)-b)<23);
+      const clash=used.some(j=>Math.abs(j.x-a)<(w+j.w)/2+4&&Math.abs(j.y-b)<28);
+      const onItem=d.items.some(o=>a+w/2>px(o.x)&&a-w/2<px(o.x+o.w)&&b+13>px(o.y)&&b-13<px(o.y+o.h));
+      const cost=1000*clash+500*near+140*onItem+Math.hypot(a-x,b-y);
+      if(cost<min){min=cost;best={x:a,y:b,w};}
+      if(!near&&!clash&&!onItem)break;
+    }
+    used.push(best);
+    return best;
+  }
   function routes(d,result,selected,visible,mode){
     const {anchors,paths}=result;
     let edges='',labels='',dots='';
@@ -117,8 +138,6 @@
       const valid=p.points.length>1;
       const {a,b}=valid?segmentLabel(p.points):{a:s,b:t};
       const vertical=a.x===b.x;
-      let x=px((a.x+b.x)/2),y=px((a.y+b.y)/2);
-      if(vertical)x+=42;else y-=21;
       const title=esc(pairName(d,e)+' · '+(p.error||strLength(p)));
       if(valid){
         const coords=p.points.map(q=>px(q.x)+','+px(q.y)).join(' ');
@@ -131,23 +150,25 @@
           <polyline class="hit" points="${coords}"><title>${title}</title></polyline></g>`;
       }
       const fork=d.edges.some(z=>z!==e&&z.from===e.from);
-      x=Math.max(0,Math.min(px(d.width),x));y=Math.max(0,Math.min(px(d.height),y));
-      for(let k=0;k<12&&used.some(j=>Math.abs(j.x-x)<73&&Math.abs(j.y-y)<26);k++) y+=27;
-      used.push({x,y});
-      labels+=`<button class="length ${p.error?'bad':''}" data-edge="${e.id}" title="${title}" aria-label="${title}" aria-pressed="${isSelected}" style="left:${x}px;top:${y}px">${p.error?'! 不通':strLength(p)}${fork?' · '+e.percent+'%':''}</button>`;
+      const {x,y}=badgePosition(d,anchors,used,px((a.x+b.x)/2),px((a.y+b.y)/2),vertical,p.error?164:fork?110:65);
+      labels+=`<button class="length ${p.error?'bad':''}" data-edge="${e.id}" title="${title}" aria-label="${title}" aria-pressed="${isSelected}" style="left:${x}px;top:${y}px">${p.error?'不通 · '+esc(pairName(d,e)):strLength(p)}${fork?' · '+e.percent+'%':''}</button>`;
     }
     for(const o of d.items.filter(Plan.isNode)){
       const q=anchors[o.id],door=Plan.isDoor(o);
       const title=esc(Plan.display(o)+' · '+(door?'内侧落点':'接待点')+' ('+q.x+', '+q.y+') m'+(q.error?' · '+q.error:''));
       const dx=[0,1,0,-1][o.angle/90],dy=[-1,0,1,0][o.angle/90];
+      const above=o.angle!==0&&px(o.y)>38&&!d.items.some(f=>f!==o&&
+        f.x<o.x+o.w&&f.x+f.w>o.x&&f.y<o.y&&px(o.y-f.y-f.h)<37);
       const pos=door?{x:px(o.x+o.w/2)-dx*unit*.37,y:px(o.y+o.h/2)-dy*unit*.37}:
-        {x:px(o.x+o.w/2),y:px(o.y+o.h/2)-Math.min(13,unit*.23)};
+        {x:px(o.x+o.w/2),y:above?px(o.y)-16:px(o.y+o.h/2)};
       const active=chosen&&(chosen.from===o.id||chosen.to===o.id);
       const text=esc(Plan.display(o));
       if(visible||o.id===selected) dots+=`<button data-node="${o.id}" class="anchor ${failedIds.has(o.id)||q.error?'bad':''} ${active?'active':''}" style="${position(q.x,q.y)}" title="${title}" aria-label="${title}"></button>`;
       dots+=`<button data-node="${o.id}" class="caption ${door?'door':''} ${active?'active':''}" title="${title}" style="left:${pos.x}px;top:${pos.y}px;max-width:${Math.max(64,Math.min(168,px(o.w)-6))}px">${text}</button>`;
     }
-    $('#lines').innerHTML=`<svg class="paths" width="100%" height="100%">${edges}<path id="rubber"/></svg>${labels}${dots}`;
+    $('#lines').innerHTML=`<svg class="paths" width="100%" height="100%"><defs>
+      <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path fill="#008b80" d="M0 0L10 5L0 10L2 5Z"/></marker>
+      </defs>${edges}<path id="rubber" marker-end="url(#head)"/></svg>${labels}${dots}`;
   }
   function preview(o,error){
     $('#snap').hidden=false;
@@ -167,8 +188,5 @@
     const rect=board.getBoundingClientRect();
     return {x:(ev.clientX-rect.left)/unit,y:(ev.clientY-rect.top)/unit};
   }
-  rootExport();
-  function rootExport(){
-    globalThis.View={init,fit,rulers,objects,routes,preview,resetPreview,rubber,point,source,icon,esc,strLength,pairName};
-  }
+  globalThis.View={init,fit,rulers,objects,routes,preview,resetPreview,rubber,point,source,icon,esc,strLength,pairName};
 })();

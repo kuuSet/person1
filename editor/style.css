@@ -87,7 +87,7 @@ main{grid-area:center;position:relative;background:var(--fog);overflow:hidden;is
 .proposal{opacity:.8;outline:2px solid var(--green);background:#00ae881f}
 .proposal.bad{outline-color:var(--red);background:#c54f363d}
 .outline{position:absolute;outline:2px solid var(--green);outline-offset:3px;box-shadow:0 0 0 5.5px #ffffffbf}
-.outline b{display:block;position:absolute;width:10px;height:10px;border-radius:3px;background:white;border:2px solid var(--green)}
+.outline b{display:block;pointer-events:auto;cursor:grab;position:absolute;width:10px;height:10px;border-radius:3px;background:white;border:2px solid var(--green)}
 .outline b:nth-child(1){left:-9px;top:-9px}.outline b:nth-child(2){right:-9px;top:-9px}
 .outline b:nth-child(3){right:-9px;bottom:-9px}.outline b:nth-child(4){left:-9px;bottom:-9px}
 .direction{position:absolute;display:block;border:10px solid transparent;border-bottom:0;border-top:11px solid var(--green);filter:drop-shadow(0 1px 1px white)}
@@ -109,6 +109,8 @@ main{grid-area:center;position:relative;background:var(--fog);overflow:hidden;is
 #lines .anchor{width:15px;height:15px;padding:0;background:var(--green);border:3px solid white;box-shadow:0 0 0 1.3px var(--green);cursor:crosshair}
 #lines .length:hover,#lines [aria-pressed=true],#lines .caption.active,#lines .caption:hover{background:var(--dark);color:white}
 #lines .bad{background:var(--red);color:white;border-color:white}
+#lines .length.bad{max-width:165px;display:block;overflow:hidden;text-overflow:ellipsis}
+#lines .length.bad[aria-pressed=true]{background:#902f24;outline:3px solid #d772613d}
 #lines .anchor.active{outline:6px solid #009c8b42}
 #lines .anchor.bad{box-shadow:0 0 0 1.3px var(--red)}
 #lines .anchor.active.bad{outline-color:#e95e4436}

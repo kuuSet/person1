@@ -18,7 +18,7 @@
   let counter=Math.max(13,...draft().items.concat(draft().edges).map(o=>Number(o.id.slice(1))));
   const newId=prefix=>prefix+String(++counter).padStart(2,'0');
   let selection=saved?null:'P03',mode='place',source=null,adding=null,gesture=null,visible=true,zoom=1;
-  let calculated=null,solution,issues,toastTimer,previewPos=null;
+  let calculated=null,solution,issues,toastTimer;
   const getItem=id=>byId(draft(),id);
   function toast(text,bad=false){
     const box=$('#toast');
@@ -75,7 +75,7 @@
     guide();
   }
   function clearGesture(){
-    gesture=adding=source=previewPos=null;
+    gesture=adding=source=null;
     View.resetPreview();
     board.style.cursor='';
   }
@@ -149,7 +149,6 @@
   }
   function preview(candidate){
     const problem=Domain.validateItem(draft(),candidate);
-    previewPos=candidate;
     View.preview(candidate,problem);
     const offset='X '+candidate.x+'　Y '+candidate.y+' m　·　吸附 0.25 m';
     guide(problem||offset+(isDoor(candidate)?'　·　贴边放置':'　·　Esc 取消'),!!problem);
@@ -260,8 +259,8 @@
     }
   }
   function idAt(el){
-    const node=el?.closest('[data-node],[data-item]');
-    return node?.dataset.node||node?.dataset.item;
+    const node=el?.closest('[data-node],[data-item],[data-handle]');
+    return node?.dataset.node||node?.dataset.item||node?.dataset.handle;
   }
   function edgeAt(el){
     const edge=el?.closest('[data-route],[data-edge]');
