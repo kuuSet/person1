@@ -3,6 +3,12 @@
   const $=s=>document.querySelector(s);
   const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const paths={
+    pause:'M8 5v14m8-14v14',
+    back:'M6 5v14m12-13L9 12l9 6Z',
+    forward:'M18 5v14M6 6l9 6-9 6Z',
+    return:'M20 12H4m7-7-7 7 7 7',
+    ledger:'M3 4h18v16H3zM3 9h18M3 14h18M9 4v16',
+    heat:'M21 11c-1-7-7-9-11-6-3 2-8 2-8 8 0 5 5 8 10 7s10-2 9-9Zm-4 0c1 5-6 6-9 5-4-2-1-5 2-6s6-4 7 1Z',
     find:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-2 5 6 6',
     folder:'M3 5h6l2 3h10v12H3z M3 11h18',
     save:'M3 3h14l4 4v14H3zM8 3v6h8V3M7 21v-8h10v8',
@@ -78,14 +84,25 @@
     const w=px(quarter?o.h:o.w),h=px(quarter?o.w:o.h);
     return `<img alt="" draggable="false" src="${source(o)}" style="width:${w}px;height:${h}px;transform:translate(-50%,-50%) rotate(${face}deg)">`;
   }
-  function walls(d){
-    $('#walls').innerHTML=`<i class="win left"></i><i class="win right"></i><i class="win bottom"></i>`+
+  function walls(d,container=$('#walls')){
+    container.innerHTML=`<i class="win left"></i><i class="win right"></i><i class="win bottom"></i>`+
       d.items.filter(Plan.isDoor).map(o=>{
         const horizontal=o.angle%180===0;
         const x=o.x+(o.angle===90?-.39:o.angle===270?.5:0);
         const y=o.y+(o.angle===180?-.39:o.angle===0?.5:0);
         return `<i class="threshold" style="${frame({x,y,w:horizontal?o.w:.39,h:horizontal?.39:o.h})}"></i>`;
       }).join('');
+  }
+  // Reuse the editor's scale-aware materials without cloning its controls or IDs.
+  function floor(host,d,metres){
+    const previous=unit;
+    unit=metres;
+    try{
+      host.style.setProperty('--m',unit+'px');
+      host.innerHTML='<div class="floor"></div>'+d.items.map(o=>
+        `<div class="piece ${o.type}" style="${frame(o)}">${sprite(o)}</div>`).join('');
+      walls(d,host.firstElementChild);
+    }finally{unit=previous;}
   }
   function objects(d,selected,mode,sourceId,issues){
     walls(d);
@@ -196,5 +213,5 @@
     const rect=board.getBoundingClientRect();
     return {x:(ev.clientX-rect.left)/unit,y:(ev.clientY-rect.top)/unit};
   }
-  globalThis.View={init,fit,rulers,objects,routes,preview,resetPreview,rubber,point,source,icon,esc,strLength,pairName};
+  globalThis.View={init,fit,rulers,objects,routes,preview,resetPreview,rubber,point,source,icon,esc,strLength,pairName,floor};
 })();

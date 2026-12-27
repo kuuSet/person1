@@ -88,6 +88,7 @@
       </section>
       <section><h3>排队试跑</h3>
       ${input('duration',d.duration,'推演时长','type="number" min=".001" max="1440" step=".001"','分钟')}
+      ${input('walkSpeed',d.walkSpeed,'示意步速','type="number" min=".01" max="100" step="any"','m/s')}
       ${input('seed',d.seed,'随机种子','type="number" min="0" max="4294967295" step="1"')}
       <small>选择入口设置到达时间、间隔和人数。</small></section>
       <section><h3>编辑提示</h3><small>拖入组件，或点选后在场地落位。按 R 旋转，Esc 取消。选择“连线”后依次点选起点和终点，或拖出箭头。点长度可检查与删除连线。</small></section>`;

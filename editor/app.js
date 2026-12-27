@@ -26,7 +26,7 @@
     return id;
   }
   let selection=saved?null:'P03',mode='place',source=null,adding=null,gesture=null,visible=true,zoom=1;
-  let calculated=null,solution,issues,toastTimer;
+  let calculated=null,solution,issues,toastTimer,lastRun=null;
   const getItem=id=>byId(draft(),id);
   function toast(text,bad=false){
     const box=$('#toast');
@@ -67,6 +67,7 @@
   function show(keep=false,editing=false){
     const d=draft();
     compute();
+    $('#stale').hidden=!lastRun||lastRun.draft===d;
     $('#scene-name').textContent=d.name;
     $('#scene-name').title=d.name+' · '+d.width+' × '+d.height+' m';
     $('[data-act=undo]').disabled=!history.canUndo;
@@ -233,7 +234,7 @@
     if(value===current[field])return;
     const next=clone();
     if(o)byId(next,o.id)[field]=value;
-    else if(field==='duration'||field==='seed')next[field]=value;
+    else if(['duration','seed','walkSpeed'].includes(field))next[field]=value;
     else return;
     const error=(o&&Domain.validateItem(draft(),byId(next,o.id)))||QueueSim.validate(next);
     if(error){
@@ -273,20 +274,36 @@
     }else{visible=true;mode='place';commit(next,null,true);}
     dialog.close();
   });
+  function trial(next,zeroWalk=false){
+    const d=draft();
+    if(next.seed!==d.seed||next.duration!==d.duration||next.walkSpeed!==d.walkSpeed)commit(next);
+    const result=QueueSim.run(draft(),{zeroWalk});
+    lastRun={draft:draft(),result,zeroWalk};
+    $('#stale').hidden=true;
+    return lastRun;
+  }
+  function openTable(session){
+    Report.open({current:draft,trial,replay:openReplay},session);
+  }
+  function openReplay(session){
+    Replay.open(session,openTable);
+  }
   function act(which){
     const o=getItem(selection);
-    if(['scene','new','edit-room','places','run'].includes(which)&&!checkSplit())return;
+    if(['scene','new','edit-room','places','run','replay'].includes(which)&&!checkSplit())return;
     switch(which){
       case 'scene':menu($('#scene-menu').hidden);break;
       case 'new':case 'edit-room':cancel();editRoom(which==='new');break;
       case 'cancel-dialog':dialog.close();break;
       case 'places':cancel();Places.open();break;
-      case 'run':
+      case 'replay':case 'run':
         cancel();
         if(issues.length){choose('checks');toast('请先补全连线与通路。'+issues[0].message,true);break;}
-        Report.open({current:draft,apply(next){
-          if(next.seed!==draft().seed||next.duration!==draft().duration)commit(next);
-        }});
+        try{
+          const session=lastRun?.draft===draft()&&!lastRun.zeroWalk?lastRun:trial(draft());
+          if(which==='replay')openReplay(session);
+          else openTable(session);
+        }catch(e){toast(e.message,true);}
         break;
       case 'checks':choose('checks');break;
       case 'place':case 'link':setMode(which);break;

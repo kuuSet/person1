@@ -7,16 +7,22 @@
 <title>开场前十五分钟 · 场地编辑器</title>
 <link rel="stylesheet" href="editor/style.css">
 <link rel="stylesheet" href="editor/workspace.css">
+<link rel="stylesheet" href="editor/replay.css">
 <script defer src="editor/domain.js"></script>
 <script defer src="editor/routing.js"></script>
 <script defer src="editor/plan.js"></script>
 <script defer src="editor/scenes.js"></script>
 <script defer src="editor/queue.js"></script>
+<script defer src="editor/playback.js"></script>
+<script defer src="editor/people.js"></script>
+<script defer src="editor/density.js"></script>
 <script defer src="editor/storage.js"></script>
 <script defer src="editor/view.js"></script>
 <script defer src="editor/inspector.js"></script>
 <script defer src="editor/places.js"></script>
 <script defer src="editor/report.js"></script>
+<script defer src="editor/replay-map.js"></script>
+<script defer src="editor/replay.js"></script>
 <script defer src="editor/app.js"></script>
 </head>
 <body>
@@ -43,7 +49,8 @@
     <button data-act="link" data-icon="link" title="连接节点 L">连线</button>
   </div>
   <button data-act="toggle" aria-label="显示顾客动线" title="显示顾客动线"><span>顾客动线</span><i class="switch"></i></button>
-  <button data-act="run" class="primary" data-icon="run" title="排队试跑">排队试跑</button>
+  <button data-act="run" data-icon="ledger" title="排队试跑与逐人事件表">事件表</button>
+  <button data-act="replay" class="primary" data-icon="run">场地回放</button>
 </header>
 <aside id="library" aria-label="组件库">
   <h2 data-icon="box">组件库</h2>
@@ -67,6 +74,7 @@
   <div id="toast" role="status" hidden></div>
   <div id="lower">
     <button data-act="checks" id="health"></button>
+    <button id="stale" data-act="replay" hidden>上次推演已过期 · 重跑</button>
     <span class="metric">寻路 0.125 m · 留边 0.25 m</span>
     <div class="zoom">
       <button data-act="minus" data-icon="minus" aria-label="缩小"></button>
@@ -116,16 +124,95 @@
   <div class="dialog-head">
     <h2 id="run-title" data-icon="clock">排队试跑</h2>
     <span class="subtitle" id="run-name"></span>
+    <button id="go-replay" class="border" data-icon="run">场地回放</button>
     <button aria-label="关闭试跑" data-close data-icon="close"></button>
   </div>
   <form id="run-options" novalidate>
     <label>推演时长<span class="input"><input name="duration" type="number" step=".001" min=".001" max="1440"><em>分钟</em></span></label>
     <label>随机种子<span class="input"><input name="seed" type="number" min="0" max="4294967295" step="1"></span></label>
-    <small>步行 0 秒 · 截止时刻计入</small>
+    <label>示意步速<span class="input"><input name="walkSpeed" type="number" min=".01" max="100" step="any"><em>m/s</em></span></label>
+    <label class="zero"><input name="zeroWalk" type="checkbox">零步行核对</label>
     <button type="submit" class="primary" data-icon="run">重新试跑</button>
   </form>
+  <small>步行时间按固定路径长度和步速估算，暂未模拟人与人避让。显示时间取整，计算保留精度，计入截止时刻。</small>
   <div id="run-error" role="alert"></div>
   <div id="report-content"></div>
+</dialog>
+<dialog id="replay" aria-labelledby="replay-title">
+  <div class="play-head">
+    <button id="edit-back" data-icon="return" data-close>返回编辑</button>
+    <h2 id="replay-title"></h2>
+    <div id="views" class="modes" role="group" aria-label="回放显示方式">
+      <button data-mode="points" aria-pressed="true">粒子回放</button>
+      <button data-mode="people" aria-pressed="false">俯视现场</button>
+    </div>
+    <button id="heat-toggle" data-icon="heat" aria-pressed="false">密度热图<i class="switch"></i></button>
+    <button id="play-report" class="border" data-icon="ledger">事件表</button>
+  </div>
+  <div id="stage">
+    <div id="camera" tabindex="0" aria-label="回放场地。拖动可平移，滚轮可缩放，点选访客查看详情">
+      <div id="model"></div>
+      <canvas id="heat-layer"></canvas>
+      <canvas id="people-layer"></canvas>
+    </div>
+    <div class="zoom">
+      <button data-zoom="less" data-icon="minus" aria-label="缩小回放"></button>
+      <button id="play-scale" data-zoom="reset" aria-label="恢复全景">100%</button>
+      <button data-zoom="more" data-icon="plus" aria-label="放大回放"></button>
+      <button data-zoom="reset" data-icon="fit" aria-label="适应场地"></button>
+    </div>
+    <div id="play-mode"></div>
+  </div>
+  <aside id="play-panel" aria-label="当前时刻">
+    <div class="play-row"><h3>实时人数</h3><span id="sum-now"></span></div>
+    <div id="population"></div>
+    <section id="legend">
+      <div class="play-row"><h3>累计等待时间</h3><small>秒</small></div>
+      <div class="color-bar" id="wait-colors"></div>
+      <div class="scale-labels"><span>0</span><span>30</span><span>60</span><span>90</span><span>120+</span></div>
+      <div id="heat-key" hidden>
+        <h3>模拟点位相对密度</h3>
+        <div class="color-bar" id="density-colors"></div>
+        <div class="scale-labels"><span>0</span><span>1</span><span>2</span><span>3</span><span>3.5+</span></div>
+        <small id="density-note"></small>
+      </div>
+      <div id="overflow-count"></div>
+    </section>
+    <section id="person-details">
+      <div class="play-row"><h3>访客详情</h3><button id="clear-person" data-icon="close" title="取消选中" aria-label="取消选中" hidden></button></div>
+      <div id="person-card"></div>
+    </section>
+    <section class="provenance">
+      <small>沿固定路径估算行走时间，暂未模拟人与人避让。</small>
+      <details><summary>素材来源与图例</summary>
+        <small>场地复用本项目的 Blender 微缩模型与本地渲染素材。人物由本项目用 Canvas 2D 自绘，代码位于 editor/people.js。绿帽、白袖、深绿围裙代表正在服务的工作人员。工作人员不计入访客人数和热图。</small>
+        <small>外环显示办理进度。重合点显示人数，重复点选可切换编号。热图按固定色标叠加当前可定位的访客，已遮罩实体。</small>
+      </details>
+    </section>
+  </aside>
+  <div id="transport">
+    <div class="transport-controls">
+      <div class="time-readout"><strong id="clock-now"></strong><span id="clock-end"></span></div>
+      <div class="buttons">
+        <button id="prev-second" data-icon="back" aria-label="后退一秒" title="后退一秒"></button>
+        <button id="play-pause" class="primary" aria-label="播放"></button>
+        <button id="next-second" data-icon="forward" aria-label="前进一秒" title="前进一秒"></button>
+        <select id="rate" aria-label="播放倍速">
+          <option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option>
+          <option value="5">5×</option><option value="10">10×</option><option value="30">30×</option><option value="60">60×</option>
+        </select>
+      </div>
+    </div>
+    <div id="plot-area">
+      <div class="play-row"><strong>累计离场 <span id="exit-count"></span></strong><span id="play-state"></span></div>
+      <div id="plot">
+        <svg viewBox="0 0 1000 60" preserveAspectRatio="none" aria-hidden="true"><path id="step-fill"/><path id="step-curve"/></svg>
+        <div id="cursor"></div>
+        <input id="seek" type="range" min="0" step="any" value="0" aria-label="回放时间轴">
+      </div>
+      <div id="plot-axis"></div>
+    </div>
+  </div>
 </dialog>
 <noscript>请在浏览器中启用 JavaScript 以编辑场地。</noscript>
 </body>

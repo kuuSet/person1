@@ -3,23 +3,21 @@
   const $=s=>document.querySelector(s);
   const {icon,esc}=View;
   const modal=$('#report'),form=$('#run-options'),content=$('#report-content'),error=$('#run-error');
-  const stateLabel={exited:'已离场',waiting:'等待中',serving:'办理中'};
-  const eventLabel={arrival:'到达',wait:'进入队列',start:'开始办理',finish:'办理完成',next:'下一站',exit:'离场'};
+  const stateLabel={exited:'已离场',walking:'行走中',waiting:'等待中',serving:'办理中'};
+  const eventLabel={arrival:'到达',wait:'进入队列',start:'开始办理',finish:'办理完成',next:'下一站',exit:'离场',walk:'出发',reach:'抵达'};
   const visitorNo=id=>'V'+String(id).padStart(4,'0');
   const pageSize=40;
-  let editor,result,items,selected=0,page=0;
+  let editor,result,items,selected=0,page=0,session;
   function time(t){
-    const seconds=String(t);
-    const [whole,decimal]=seconds.split('.');
-    if(seconds.includes('e'))return seconds+' 秒';
-    return String(Math.floor(t/60)).padStart(2,'0')+':'+String(Number(whole)%60).padStart(2,'0')+(decimal?'.'+decimal:'');
+    const seconds=Math.round(t);
+    return String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
   }
   const label=id=>esc(items.get(id).name);
   function waitTotal(v){
     let wait=0;
     for(const e of v.events)if(e.kind==='start')wait+=e.wait;
     if(v.status==='waiting')wait+=result.cutoff-v.events.at(-1).time;
-    return Number(wait.toFixed(9));
+    return Math.round(wait);
   }
   function detail(){
     const v=result.visitors[selected];
@@ -32,12 +30,16 @@
       if(exhibit&&e.kind==='finish')text='驻留结束';
       let place=label(e.node);
       let note='';
-      if(e.kind==='next'){
+      if(e.kind==='next'||e.kind==='walk'){
         place=label(e.node)+' → '+label(e.to);
         if(e.roll!==undefined)note='分支 '+e.percent+'% · 抽样值 '+Number(e.roll.toFixed(5))+'%';
+        if(e.kind==='walk'){
+          const path=e.points.map(p=>'('+p.x+', '+p.y+')').join(' → ');
+          note=`<details><summary>${e.length} m · ${Math.round(e.end-e.time)} 秒 · ${e.end>result.cutoff?'预计':''}${time(e.end)} 抵达</summary>${e.edge} · 路径坐标（米）<br>${path}</details>`;
+        }
       }
       if(e.worker)note=(exhibit?'名额 ':'工位 ')+e.worker;
-      if(e.kind==='start')note+=' · 已等 '+e.wait+' 秒';
+      if(e.kind==='start')note+=' · 已等 '+Math.round(e.wait)+' 秒';
       return `<tr><td>${time(e.time)}</td><td>${text}</td><td title="${e.node}${e.to?' → '+e.to:''}">${place}${note?'<small>'+note+'</small>':''}</td></tr>`;
     }).join('');
     $('#trace').innerHTML=`<div class="table-head"><h3>${visitorNo(v.id)} · 事件记录</h3><span>${v.events.length} 条</span></div>
@@ -66,39 +68,44 @@
     detail();
   }
   function showCounts(){
-    const {planned,arrived,pending,waiting,serving,exited}=result.counts;
-    const balanced=planned===pending+arrived&&arrived===waiting+serving+exited;
+    const {planned,arrived,pending,walking=0,waiting,serving,exited}=result.counts;
+    const balanced=planned===pending+arrived&&arrived===walking+waiting+serving+exited;
     const metric=(title,n)=>`<div><span>${title}</span><strong>${n}</strong></div>`;
     content.innerHTML=`<div class="reconcile">
       <div class="table-head"><h3>人数核对 <span>截至 ${time(result.cutoff)}</span></h3>
         <b class="${balanced?'matched':'error'}">${icon(balanced?'check':'alert')}${balanced?'人数一致':'人数不一致'}</b></div>
       <div class="counts">${metric('计划',planned)}<i>−</i>${metric('未到达',pending)}<i>=</i>${metric('已到达',arrived)}<i>=</i>
-      ${metric('等待中',waiting)}<i>+</i>${metric('办理中',serving)}<i>+</i>${metric('已离场',exited)}</div></div>
+      ${session.zeroWalk?'':metric('行走中',walking)+'<i>+</i>'}${metric('等待中',waiting)}<i>+</i>${metric('办理中',serving)}<i>+</i>${metric('已离场',exited)}</div></div>
       <div class="results"><div id="people"></div><div id="trace"></div></div>`;
     table();
   }
-  function run(){
+  function run(existing){
     error.textContent='';
     content.replaceChildren();
     try{
-      const d={...editor.current(),duration:form.elements.duration.valueAsNumber,seed:form.elements.seed.valueAsNumber};
+      const d={...editor.current(),duration:form.elements.duration.valueAsNumber,seed:form.elements.seed.valueAsNumber,walkSpeed:form.elements.walkSpeed.valueAsNumber};
       const invalid=QueueSim.validate(d);
       if(invalid)throw Error(invalid);
-      editor.apply(d);
-      result=QueueSim.run(d);
+      session=existing||editor.trial(d,form.elements.zeroWalk.checked);
+      result=session.result;
       items=new Map(d.items.map(o=>[o.id,o]));
-      selected=page=0;
+      selected=existing?.resume?.id?existing.resume.id-1:0;
+      page=Math.floor(selected/pageSize);
       showCounts();
-    }catch(e){error.textContent=e.message;}
+      $('#go-replay').disabled=false;
+    }catch(e){error.textContent=e.message;$('#go-replay').disabled=true;}
   }
-  function open(api){
+  function open(api,existing){
     editor=api;
     const d=editor.current();
     $('#run-name').textContent=d.name;
     form.elements.duration.value=d.duration;
     form.elements.seed.value=d.seed;
+    form.elements.walkSpeed.value=d.walkSpeed;
+    form.elements.zeroWalk.checked=!!existing?.zeroWalk;
+    form.elements.walkSpeed.disabled=form.elements.zeroWalk.checked;
     modal.showModal();
-    run();
+    run(existing);
   }
   content.addEventListener('click',ev=>{
     const row=ev.target.closest('[data-visitor]'),p=ev.target.closest('[data-page]');
@@ -132,9 +139,15 @@
   content.addEventListener('input',ev=>ev.target.setCustomValidity(''));
   form.addEventListener('input',()=>{
     error.textContent='参数有变动，点击“重新试跑”后应用。';
+    form.elements.walkSpeed.disabled=form.elements.zeroWalk.checked;
+    $('#go-replay').disabled=true;
     content.replaceChildren();
   });
   form.addEventListener('submit',ev=>{ev.preventDefault();run();});
-  modal.addEventListener('close',()=>{result=items=null;content.replaceChildren();});
+  $('#go-replay').addEventListener('click',()=>{
+    modal.close();
+    editor.replay(session);
+  });
+  modal.addEventListener('close',()=>{result=items=session=null;content.replaceChildren();});
   globalThis.Report={open};
 })();
