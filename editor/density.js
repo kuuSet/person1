@@ -8,7 +8,8 @@
     [0,'#98deff'],[.38,'#219fff'],[.85,'#00d9ee'],[1.28,'#00e7b2'],
     [1.95,'#fff599'],[2.6,'#ffae52'],[max,'#ff604c']
   ];
-  const colors=Object.freeze(palette.map(([value,hex])=>hex+' '+100*value/max+'%'));
+  const colors=Object.freeze(palette.map(([,hex])=>hex));
+  const gradient='linear-gradient(90deg,'+palette.map(([value,hex])=>hex+' '+100*value/max+'%').join(',')+')';
   const levels=[.12,.36,.7,1.02,1.38,1.78,2.25,2.85,3.25];
   const range=radius*scale, squared=range*range;
 
@@ -29,11 +30,11 @@
     const tile=document.createElement('canvas');
     tile.width=tile.height=60;
     const g=tile.getContext('2d');
-    g.fillStyle='#e4ffff99';
+    g.fillStyle='#e4ffff73';
     for(let y=10;y<60;y+=20)for(let x=10;x<60;x+=20){
-      g.beginPath();g.arc(x,y,1.6,0,Math.PI*2);g.fill();
+      g.beginPath();g.arc(x,y,1.3,0,Math.PI*2);g.fill();
     }
-    g.fillRect(24,29,12,2);g.fillRect(29,24,2,12);
+    g.fillRect(25,29,10,2);g.fillRect(29,25,2,10);
     const pattern=ctx.createPattern(tile,'repeat');
     pattern.setTransform(new DOMMatrix().scale(.1));
     return pattern;
@@ -211,6 +212,6 @@
     return {rim,inner};
   }
 
-  root.Density={create,radius,step,max,colors};
+  root.Density={create,radius,step,max,colors,gradient};
   if(typeof module!=='undefined'&&module.exports)module.exports=root.Density;
 })(globalThis);

@@ -2,7 +2,8 @@
   'use strict';
   const $=s=>document.querySelector(s);
   const tau=2*Math.PI;
-  const ramp=['#176bff','#009efa','#00d6c5','#ffb324','#ff5c19'];
+  // Keep the midrange distinct from the cyan/green density underneath.
+  const ramp=['#145fff','#239bff','#8871ff','#ff8b59','#ff570d'];
   const clamp=(value,a,b)=>Math.max(a,Math.min(value,b));
   const number=id=>'V'+String(id).padStart(4,'0');
   function color(seconds){
@@ -128,7 +129,7 @@
     if(r>7){
       const halo=ctx.createRadialGradient(0,0,r*.8,0,0,r*1.66);
       halo.addColorStop(0,ink);halo.addColorStop(1,'transparent');
-      ctx.globalAlpha=chosen?.6:.32;
+      ctx.globalAlpha=chosen ? .6 : .32;
       disc(ctx,0,0,r*1.66,halo);
       ctx.globalAlpha=1;
     }
@@ -144,10 +145,11 @@
       ctx.restore();
     }else{
       const light=ctx.createRadialGradient(0,0,0,0,0,r*.78);
-      light.addColorStop(0,'#fff');light.addColorStop(.22,'#ffffffd9');
-      light.addColorStop(.63,'#ffffff00');light.addColorStop(1,'#001d534d');
+      light.addColorStop(0,'#fff');light.addColorStop(.22,'#ffffff8c');
+      light.addColorStop(.62,'#ffffff00');light.addColorStop(1,'#001d534d');
       disc(ctx,0,0,r*.78,light);
-      disc(ctx,0,0,r*.2,'#fff');
+      if(r>=12)disc(ctx,0,0,r*.73,null,'#ffffff8c',.9);
+      disc(ctx,0,0,r*.22,'#fff');
     }
     if(busy){
       const a=(p.progress-.25)*tau,track=r+3.2;

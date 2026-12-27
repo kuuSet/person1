@@ -130,7 +130,7 @@
     $('#population').innerHTML=Object.entries(statuses).map(([key,label])=>
       `<div><span>${label}</span><strong data-count="${key}"></strong></div>`).join('');
     $('#wait-colors').style.background='linear-gradient(90deg,'+ReplayMap.ramp.join(',')+')';
-    $('#density-colors').style.background='linear-gradient(90deg,'+Density.colors.join(',')+')';
+    $('#density-colors').style.background=Density.gradient;
     modal.showModal();
     $('#play-panel').scrollTop=0;
     map=ReplayMap.create(draft);

@@ -60,11 +60,26 @@ header [data-act=replay]{height:40px;padding-inline:14px}
 #population div:nth-child(5) span:before{background:#233844}
 #population strong{font:600 17px Inter,sans-serif;color:var(--ink,#1c2c38)}
 #play-panel section{margin-top:14px;padding-top:14px}
-#legend .color-bar{height:9px;border-radius:5px;margin:11px 0 5px}
-.scale-labels{display:flex;justify-content:space-between;font:500 11.5px Inter,sans-serif;color:#506978}
-#heat-key{margin-top:16px}
-#heat-key .scale-labels{display:grid;grid-template-columns:2fr 2fr 2fr 1fr auto}
-#density-note,#overflow-count{font-size:12px;color:#526976;margin-top:8px}
+#legend .color-bar{height:9px;position:relative;border-radius:3px;margin:11px 0 5px}
+#legend .color-bar:after{
+  content:"";position:absolute;inset:55% 0 0;
+  background:linear-gradient(90deg,#ffffffab 1px,transparent 1px) 0 0/5% 100%;
+}
+.scale-labels{display:grid;grid-template-columns:repeat(4,1fr) 0;font:500 11.5px Inter,sans-serif;color:#506978}
+.scale-labels span{width:max-content}
+.scale-labels span:not(:first-child){transform:translateX(-50%)}
+.scale-labels span:last-child{transform:translateX(-100%)}
+#heat-key{
+  margin:14px -10px 0;padding:10px;border-radius:9px;
+  background:radial-gradient(ellipse at 100% 0%,#14556a,transparent 75%),#0c263f;
+  color:#f0faff;
+}
+#heat-key h3{gap:7px}
+#heat-key h3 svg{color:#45f1ed}
+#heat-key .scale-labels{grid-template-columns:2fr 2fr 2fr 1fr 0;color:#daecfc}
+#legend #density-colors:after{background-size:7.142857% 100%}
+#density-note{font-size:12px;color:#bcd9ed;margin-top:6px}
+#overflow-count{font-size:12px;color:#526976;margin-top:8px}
 #overflow-count.has-overflow{color:#974712;background:#fff3de;border-radius:7px;padding:6px 9px}
 #person-details>.play-row{height:27px}
 #person-details button{min-width:26px;min-height:25px;padding:0;color:#728793}
@@ -143,7 +158,8 @@ header [data-act=replay]{height:40px;padding-inline:14px}
   #population span:before{display:none}
   #play-panel section{margin-top:10px;padding-top:10px}
   #legend .color-bar{margin-top:6px}
-  #heat-key{margin-top:10px}
+  #heat-key{margin-top:10px;padding-block:6px}
+  #density-note{margin-top:3px}
   #person-card{padding:8px 10px}
   #person-card .play-row{min-height:23px}
 }
