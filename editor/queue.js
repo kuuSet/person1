@@ -9,12 +9,15 @@
   const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
   const validTime = n => Number.isFinite(n) && Math.round(n * 1000) / 1000 === n;
 
-  function validate({ duration = 15, seed, items }) {
+  function validate({ duration = 15, seed, items, walkSpeed }) {
     if (!validTime(duration) || duration < .001 || duration > 1440) {
       return '推演时长须为 0.001 至 1440 分钟，最多 3 位小数。';
     }
     if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) {
       return '随机种子须为 0 至 4294967295 的整数。';
+    }
+    if (walkSpeed !== undefined && (!Number.isFinite(walkSpeed) || walkSpeed < .01 || walkSpeed > 100)) {
+      return '步行速度须为 0.01 至 100 米/秒。';
     }
     let planned = 0;
     for (const o of items) {
@@ -47,12 +50,13 @@
     for (const e of draft.edges) {
       if (paths[e.id].error) throw Error('连线 ' + e.id + ' 无法通行。' + paths[e.id].error);
     }
+    return paths;
   }
 
   // Legacy counters can have more than three decimal places. Use exact
   // integer ticks internally, including for input written in exponent form.
   // Only convert back to ordinary seconds when writing public records.
-  function clock(items) {
+  function clock(items, speed) {
     function decimal(n) {
       const [mantissa, exponent] = String(n).split('e');
       const [whole, fraction = ''] = mantissa.split('.');
@@ -62,13 +66,25 @@
     for (const o of items) {
       if (o.type === 'service') precision = Math.max(precision, decimal(o.seconds).places);
     }
+    // For speed n/d, multiply the clock scale by n. A walk of length L
+    // then consumes L*d scale units, even for non-terminating L/speed.
+    const { digits, places } = decimal(speed);
+    const numerator = BigInt(digits), denominator = 10n ** BigInt(places);
+    const perSecond = numerator * 10n ** BigInt(precision);
+    const safe = BigInt(Number.MAX_SAFE_INTEGER);
+    function units(n) {
+      const { digits, places } = decimal(n);
+      return BigInt(digits) * 10n ** BigInt(precision - places);
+    }
     return {
-      ticks(n) {
-        const { digits, places } = decimal(n);
-        return BigInt(digits) * 10n ** BigInt(precision - places);
-      },
+      ticks: time => units(time) * numerator,
+      travel: length => units(length) * denominator,
       seconds(ticks) {
-        return Number(ticks + 'e-' + precision);
+        if (ticks <= safe && perSecond <= safe) return Number(ticks) / Number(perSecond);
+        // Avoid overflowing Number for legacy fine-grained service times
+        // or rounding a long speed numerator before doing the division.
+        const scaled = (ticks * 10n ** 40n + numerator / 2n) / numerator;
+        return Number(scaled + 'e-' + (precision + 40));
       }
     };
   }
@@ -120,21 +136,22 @@
     return ((state ^ (state >>> 16)) >>> 0) * (100 / 0x100000000);
   }
 
-  function run(draft) {
-    check(draft);
-    const { ticks, seconds } = clock(draft.items);
+  function run(draft, { zeroWalk = false } = {}) {
+    const paths = check(draft);
+    const walking = !zeroWalk && draft.walkSpeed !== undefined;
+    const { ticks, seconds, travel } = clock(draft.items, walking ? draft.walkSpeed : 1);
     const cutoff = ticks(draft.duration === undefined ? 15 : draft.duration) * 60n;
     const times = heap(), calendar = new Map();
     const stations = new Map(), outgoing = new Map();
     const arrivals = [], visitors = [];
     let planned = 0, eventCount = 0;
-    function schedule(time, visitor, worker) {
+    function schedule(time, visitor, details) {
       if (time > cutoff) return;
       if (!calendar.has(time)) {
         times.push(time);
         calendar.set(time, []);
       }
-      calendar.get(time).push({ visitor, worker });
+      calendar.get(time).push({ visitor, ...details });
     }
     function log(visitor, time, kind, extra) {
       if (++eventCount > MAX_EVENTS) throw Error('事件记录超过 50 万条，请缩短推演时长或减少总人数。');
@@ -158,7 +175,8 @@
     }
     for (const edge of draft.edges) {
       if (!outgoing.has(edge.from)) outgoing.set(edge.from, []);
-      outgoing.get(edge.from).push(edge);
+      const leg = walking ? { ...edge, delay: travel(paths[edge.id].length) } : edge;
+      outgoing.get(edge.from).push(leg);
     }
     for (const edges of outgoing.values()) edges.sort((a, b) => compare(a.id, b.id));
     arrivals.sort((a, b) => compare(a.time, b.time) || compare(a.entry, b.entry) || a.ordinal - b.ordinal);
@@ -183,8 +201,25 @@
       } else {
         log(visitor, now, 'next', { to: next.to });
       }
-      visitor.node = next.to;
-      const station = stations.get(next.to);
+      if (walking) {
+        const { length, points } = paths[next.id];
+        const end = now + next.delay;
+        log(visitor, now, 'walk', { to: next.to, edge: next.id, end: seconds(end), length, points });
+        if (end > now) {
+          visitor.status = 'walking';
+          schedule(end, visitor, { to: next.to });
+          return;
+        }
+      }
+      // A coincident destination joins this batch in visitor order, without
+      // creating a second assignment phase at the same timestamp.
+      reach(visitor, next.to, now, affected);
+    }
+
+    function reach(visitor, to, now, affected) {
+      visitor.node = to;
+      if (walking) log(visitor, now, 'reach');
+      const station = stations.get(to);
       if (!station) {
         // Graph validation guarantees that a non-service destination is an exit.
         visitor.status = 'exited';
@@ -212,9 +247,13 @@
         affected.add(station);
       }
       batch.sort((a, b) => a.visitor.id - b.visitor.id);
-      for (const { visitor, worker } of batch) {
-        if (worker === undefined) log(visitor, now, 'arrival');
-        transfer(visitor, now, affected);
+      for (const { visitor, worker, to } of batch) {
+        if (to !== undefined) {
+          reach(visitor, to, now, affected);
+        } else {
+          if (worker === undefined) log(visitor, now, 'arrival');
+          transfer(visitor, now, affected);
+        }
       }
       for (const station of affected) {
         while (station.head < station.queue.length && (station.free.size || station.allocated < station.workers)) {
@@ -222,7 +261,7 @@
           const { visitor, since } = station.queue[station.head++];
           visitor.status = 'serving';
           log(visitor, now, 'start', { worker, wait: seconds(now - since) });
-          schedule(now + station.duration, visitor, worker);
+          schedule(now + station.duration, visitor, { worker });
         }
       }
     }
@@ -231,6 +270,7 @@
       planned, arrived: visitors.length, waiting: 0, serving: 0, exited: 0,
       pending: planned - visitors.length
     };
+    if (walking) counts.walking = 0;
     for (const visitor of visitors) counts[visitor.status]++;
     return { cutoff: seconds(cutoff), counts, visitors };
   }

@@ -19,7 +19,7 @@
   const entryDefaults = {firstArrival:0, interval:10, total:60};
   function defaults(draft) {
     return {
-      duration:15, seed:42, ...draft,
+      duration:15, seed:42, walkSpeed:1.2, ...draft,
       items:draft.items.map(o=>o.type==='entry'?{...entryDefaults,...o}:{...o}),
       edges:draft.edges.map(e=>({...e}))
     };
@@ -137,7 +137,9 @@
     checkList(draft.items,'items',2000);
     checkList(draft.edges,'edges',4000);
     const source=legacy?defaults(draft):draft;
-    const {name,width,height,duration,seed}=source;
+    const {name,width,height,duration,seed,walkSpeed=1.2}=source;
+    if(!Number.isFinite(walkSpeed)||walkSpeed<.01||walkSpeed>100)
+      throw Error('示意步速 walkSpeed 须在 0.01 至 100 米/秒之间。');
     if (typeof name!=='string'||!name.trim()) throw Error('场地名称 name 须为非空文本。');
     const roomError=Domain.validateRoom({width,height});
     if (roomError) throw Error(roomError);
@@ -146,7 +148,7 @@
     if (!Number.isInteger(seed)||seed<0||seed>4294967295)
       throw Error('随机种子 seed 须为 0 至 4294967295 的整数。');
 
-    const out={name,width,height,duration,seed,items:[],edges:[]};
+    const out={name,width,height,duration,seed,walkSpeed,items:[],edges:[]};
     const ids=new Set();
     let arrivals=0;
     for (const [i,o] of source.items.entries()) {
