@@ -158,9 +158,9 @@
       const title=esc(Plan.display(o)+' · '+(door?'内侧落点':'接待点')+' ('+q.x+', '+q.y+') m'+(q.error?' · '+q.error:''));
       const dx=[0,1,0,-1][o.angle/90],dy=[-1,0,1,0][o.angle/90];
       const above=o.angle!==0&&px(o.y)>38&&!d.items.some(f=>f!==o&&
-        f.x<o.x+o.w&&f.x+f.w>o.x&&f.y<o.y&&px(o.y-f.y-f.h)<37);
+        f.x<o.x+o.w&&f.x+f.w>o.x&&f.y<o.y&&px(o.y-f.y-f.h)<41);
       const pos=door?{x:px(o.x+o.w/2)-dx*unit*.37,y:px(o.y+o.h/2)-dy*unit*.37}:
-        {x:px(o.x+o.w/2),y:above?px(o.y)-16:px(o.y+o.h/2)};
+        {x:px(o.x+o.w/2),y:above?px(o.y)-24:px(o.y+o.h/2)};
       const active=chosen&&(chosen.from===o.id||chosen.to===o.id);
       const text=esc(Plan.display(o));
       if(visible||o.id===selected) dots+=`<button data-node="${o.id}" class="anchor ${failedIds.has(o.id)||q.error?'bad':''} ${active?'active':''}" style="${position(q.x,q.y)}" title="${title}" aria-label="${title}"></button>`;

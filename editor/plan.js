@@ -52,7 +52,15 @@
     return doorAt(d,o,90*distances.indexOf(Math.min(...distances)),cx,cy);
   }
   function turn(d,o,angle){
-    if (isDoor(o)) return doorAt(d,o,angle,Math.min(d.width/2*1.6,Math.max(d.width*.2,o.x+o.w/2)),Math.min(d.height*.8,Math.max(d.height*.2,o.y+o.h/2)));
+    if (isDoor(o)){
+      // Rotate around the room while keeping the same fraction along the usable wall.
+      const span=o.angle%180?o.h:o.w;
+      const total=(o.angle%180?d.height:d.width)-span;
+      let fraction=total>0?(o.angle%180?o.y:o.x)/total:.5;
+      if(o.angle>=180)fraction=1-fraction;
+      if(angle>=180)fraction=1-fraction;
+      return doorAt(d,o,angle,span/2+fraction*(d.width-span),span/2+fraction*(d.height-span));
+    }
     let candidate=o;
     for(let i=0;i<3 && candidate.angle!==angle;i++) candidate=Domain.rotate(candidate);
     return candidate;
@@ -64,10 +72,10 @@
   }
   function load(raw) {
     const d=JSON.parse(raw);
-    if (!d || typeof d.name!=='string'||!Array.isArray(d.items)||!Array.isArray(d.edges)) throw Error('草稿格式错误');
+    if (!d || typeof d.name!=='string'||!d.name.trim()||!Array.isArray(d.items)||!Array.isArray(d.edges)) throw Error('草稿格式错误');
     const ids=new Set();
     for (const o of d.items) {
-      if (typeof o.id!=='string'||!/^P\d+$/.test(o.id)||ids.has(o.id)||!Object.hasOwn(types,o.type)||
+      if (typeof o.id!=='string'||!/^P\d{1,12}$/.test(o.id)||ids.has(o.id)||!Object.hasOwn(types,o.type)||
         typeof o.name!=='string'||(o.skin!==undefined&&!skins.includes(o.skin))||
         ![0,90,180,270].includes(o.angle)||![o.x,o.y,o.w,o.h].every(n=>Number.isFinite(n)&&snap(n)===n))
         throw Error('物件数据无效');
@@ -77,7 +85,7 @@
     if(error) throw Error(error);
     const check={...d,edges:[]};
     for (const e of d.edges) {
-      if(typeof e.id!=='string'||!/^L\d+$/.test(e.id)||ids.has(e.id)||!Number.isFinite(e.percent)||e.percent<=0||
+      if(typeof e.id!=='string'||!/^L\d{1,12}$/.test(e.id)||ids.has(e.id)||!Number.isFinite(e.percent)||e.percent<=0||e.percent>100||
         Domain.validateConnection(check,e.from,e.to)) throw Error('连线数据无效');
       ids.add(e.id);
       check.edges.push(e);

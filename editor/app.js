@@ -209,6 +209,7 @@
     next.items[next.items.findIndex(i=>i.id===candidate.id)]=candidate;
     // Keep the active control in place across focus changes within the panel.
     history.commit(next);
+    el.defaultValue=el.value;
     save();
     show(true,true);
   });
@@ -334,7 +335,7 @@
       if(!g.drag){choose(g.id);return;}
       const o=getItem(g.id);
       const candidate=Plan.at(draft(),o,p.x+g.offset.x,p.y+g.offset.y);
-      if(!inRoom(p)){toast('已超出场地边界，恢复原位置。',true);cancel();}
+      if(!inRoom(isDoor(o)?{x:p.x+g.offset.x,y:p.y+g.offset.y}:p)){toast('已超出场地边界，恢复原位置。',true);cancel();}
       else if(!put(candidate))cancel();
     }else if(g.kind==='edge'){choose(g.edge);}
     else if(g.kind==='link'){
