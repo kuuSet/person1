@@ -131,7 +131,7 @@
     let edges='',labels='',dots='';
     const used=[];
     const chosen=d.edges.find(e=>e.id===selected);
-    const failedIds=new Set(d.edges.filter(e=>paths[e.id].error).flatMap(e=>[e.from,e.to]));
+    const failedIds=new Set(d.edges.filter(e=>paths[e.id].error&&!anchors[e.from].error&&!anchors[e.to].error).flatMap(e=>[e.from,e.to]));
     if(visible)for(const e of [...d.edges].sort((a,b)=>Number(a.id===selected)-Number(b.id===selected))){
       const p=paths[e.id],s=anchors[e.from],t=anchors[e.to];
       const isSelected=selected===e.id;
