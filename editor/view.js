@@ -3,6 +3,7 @@
   const $=s=>document.querySelector(s);
   const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const paths={
+    find:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-2 5 6 6',
     folder:'M3 5h6l2 3h10v12H3z M3 11h18',
     save:'M3 3h14l4 4v14H3zM8 3v6h8V3M7 21v-8h10v8',
     run:'M6 4l13 8-13 8Z',

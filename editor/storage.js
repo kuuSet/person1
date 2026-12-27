@@ -1,5 +1,8 @@
 (function(root){
   'use strict';
+  const node=typeof module!=='undefined'&&module.exports;
+  const Plan=node?require('./plan.js'):root.Plan;
+  const Scenes=node?require('./scenes.js'):root.Scenes;
   const key='opening15.places.v2';
   function unique(list,base){
     const taken=new Set(list.map(d=>d.name));
@@ -27,7 +30,7 @@
     const same=(a,b)=>Plan.serialize(a)===Plan.serialize(b);
     function archive(current,rows){
       const d=Plan.validate(current);
-      if(Scenes.list().some(t=>same(d,t))||rows.some(t=>same(d,t)))return null;
+      if([...rows,...Scenes.list()].some(t=>t.name===d.name&&same(d,t)))return null;
       const name=unique(rows,d.name);
       rows.unshift({...d,name});
       return name;
@@ -56,7 +59,7 @@
     }
     function rename(before,name){
       const rows=list();
-      const index=rows.findIndex(d=>same(d,before));
+      const index=rows.findIndex(d=>d.name===before.name&&same(d,before));
       if(index<0)throw Error('原草稿已发生变化，请重新打开“我的场地”。');
       if(rows.some((r,i)=>i!==index&&r.name===name))throw Error('此名称已被使用，请换一个名称。');
       rows[index]=Plan.validate({...before,name});

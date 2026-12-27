@@ -56,6 +56,8 @@
       return line;
     }).join('');
     $('#people').innerHTML=`<div class="table-head"><h3>逐人事件表</h3>
+        ${list.length?`<form id="lookup"><input aria-label="按访客编号定位" type="search" placeholder="访客编号" maxlength="8" autocomplete="off">
+          <button type="submit" aria-label="定位访客">${icon('find')}</button></form>`:''}
         <div class="paging"><button aria-label="上一页" data-page="-1" ${page===0?'disabled':''}>${icon('next')}</button>
         <span>${page+1} / ${pages}</span>
         <button aria-label="下一页" data-page="1" ${page===pages-1?'disabled':''}>${icon('next')}</button></div></div>
@@ -111,6 +113,23 @@
       table();
     }
   });
+  content.addEventListener('submit',ev=>{
+    if(ev.target.id!=='lookup')return;
+    ev.preventDefault();
+    const field=ev.target.querySelector('input');
+    const raw=field.value.trim().replace(/^v/i,'');
+    const id=Number(raw);
+    if(!/^\d+$/.test(raw)||id<1||id>result.visitors.length){
+      field.setCustomValidity('请输入 1 至 '+result.visitors.length+' 的到达编号。');
+      field.reportValidity();
+      return;
+    }
+    selected=id-1;
+    page=Math.floor(selected/pageSize);
+    table();
+    $('#people [aria-selected=true] button').focus();
+  });
+  content.addEventListener('input',ev=>ev.target.setCustomValidity(''));
   form.addEventListener('input',()=>{
     error.textContent='参数有变动，点击“重新试跑”后应用。';
     content.replaceChildren();

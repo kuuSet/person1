@@ -86,6 +86,10 @@ td{border-top:1px solid #e7edef}
 .paging{display:flex;align-items:center;gap:6px}
 .paging button{min-height:30px;min-width:30px;padding:3px}
 .paging .icon{width:16px}
+#lookup{display:flex;align-items:center;border:1px solid var(--border);border-radius:7px;margin-left:auto}
+#lookup input{width:95px;height:29px;font-size:12px;padding:5px 0 5px 9px;border:none}
+#lookup button{min-width:28px;min-height:28px;padding:4px}
+#lookup .icon{width:16px;color:#435f6b}
 .paging [data-page="-1"] .icon{transform:rotate(180deg)}
 #trace td:last-child{width:63%;white-space:normal;overflow-wrap:anywhere}
 #trace small{margin-top:2px;font-size:12px;color:#567281}
