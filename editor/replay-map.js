@@ -6,13 +6,13 @@
   const ramp=['#145fff','#239bff','#8871ff','#ff8b59','#ff570d'];
   const clamp=(value,a,b)=>Math.max(a,Math.min(value,b));
   const number=id=>'V'+String(id).padStart(4,'0');
-  function color(seconds){
+  function color(seconds,alpha=1){
     const t=clamp(seconds/30,0,4),i=Math.min(Math.floor(t),3);
     const channel=j=>{
       const v=index=>parseInt(ramp[index].slice(j,j+2),16);
       return Math.round(v(i)+(v(i+1)-v(i))*(t-i));
     };
-    return 'rgb('+[1,3,5].map(channel).join(',')+')';
+    return 'rgba('+[1,3,5].map(channel).join(',')+','+alpha+')';
   }
   function disc(ctx,x,y,r,fill,edge,size=1.5){
     ctx.beginPath();ctx.arc(x,y,r,0,tau);
@@ -127,10 +127,10 @@
     const moving=p.status==='walking',busy=p.status==='serving';
     const shell='#08243c';
     if(r>7){
-      const halo=ctx.createRadialGradient(0,0,r*.8,0,0,r*1.66);
-      halo.addColorStop(0,ink);halo.addColorStop(1,'transparent');
-      ctx.globalAlpha=chosen ? .6 : .32;
-      disc(ctx,0,0,r*1.66,halo);
+      const halo=ctx.createRadialGradient(0,0,r*.94,0,0,r*1.65);
+      halo.addColorStop(0,ink);halo.addColorStop(1,color(p.wait,0));
+      ctx.globalAlpha=chosen ? .6 : .38;
+      disc(ctx,0,0,r*1.65,halo);
       ctx.globalAlpha=1;
     }
     disc(ctx,0,0,r,shell,'#f8ffff',1.5);

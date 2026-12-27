@@ -26,17 +26,19 @@
 
   // A half-metre tile is anchored to the floor. Composite only inside
   // the density field so the pattern cannot fill empty space or walls.
-  function gridTexture(ctx){
+  function gridTexture(ctx,unit){
+    const size=Math.max(60,Math.round(unit/2));
+    const pitch=size/3;
     const tile=document.createElement('canvas');
-    tile.width=tile.height=60;
+    tile.width=tile.height=size;
     const g=tile.getContext('2d');
     g.fillStyle='#e4ffff73';
-    for(let y=10;y<60;y+=20)for(let x=10;x<60;x+=20){
+    for(let y=pitch/2;y<size;y+=pitch)for(let x=pitch/2;x<size;x+=pitch){
       g.beginPath();g.arc(x,y,1.3,0,Math.PI*2);g.fill();
     }
-    g.fillRect(25,29,10,2);g.fillRect(29,25,2,10);
+    g.fillRect(size/2-5,size/2-1,10,2);g.fillRect(size/2-1,size/2-5,2,10);
     const pattern=ctx.createPattern(tile,'repeat');
-    pattern.setTransform(new DOMMatrix().scale(.1));
+    pattern.setTransform(new DOMMatrix().scale(scale/2/size));
     return pattern;
   }
 
@@ -125,7 +127,7 @@
 
     // Reuse drawing buffers only. The entire scalar field and its contour
     // geometry are recomputed from the supplied frame, including on rewind.
-    let canvas,paint,image,clip,texture;
+    let canvas,paint,image,clip,texture,textureUnit;
     function render(ctx,people,unit){
       const stats=compute(people);
       if(!stats.included)return stats;
@@ -135,7 +137,6 @@
         canvas.height=rows;
         paint=canvas.getContext('2d');
         image=paint.createImageData(cols,rows);
-        texture=gridTexture(ctx);
         clip=new Path2D();
         clip.rect(0,0,cols,rows);
         for(const {left,top,right,bottom} of obstacles)clip.rect(left,top,right-left,bottom-top);
@@ -156,6 +157,10 @@
         ctx.imageSmoothingQuality='low'; // Bilinear, without ringing across walls.
         ctx.drawImage(canvas,0,0);
         if(unit>=40){
+          if(unit!==textureUnit){
+            texture=gridTexture(ctx,unit);
+            textureUnit=unit;
+          }
           ctx.globalCompositeOperation='source-atop';
           ctx.fillStyle=texture;
           ctx.fillRect(0,0,cols,rows);
