@@ -190,6 +190,7 @@
     if(!drag.moved){
       const rect=$('#camera').getBoundingClientRect();
       selected=map.pick(ev.clientX-rect.left,ev.clientY-rect.top,selected);
+      if(selected!==null)pause();
       draw();
     }
     drag=null;
