@@ -65,6 +65,7 @@
     ctx.restore();
   }
   function stationNames(ctx,d,unit){
+    const labels=[];
     const size=clamp(unit*.2,11,15);
     for(const o of d.items.filter(Plan.isNode)){
       const cx=(o.x+o.w/2)*unit,cy=(o.y+o.h/2)*unit;
@@ -81,8 +82,33 @@
         x+=Math.sin(angle)*shift;
         y-=Math.cos(angle)*shift;
       }
-      pill(ctx,x,y,text,'#ffffffef','#056960','#b1dad3',size,Math.max(63,Math.min(165,o.w*unit-2)));
+      labels.push(pill(ctx,x,y,text,'#ffffffef','#056960','#b1dad3',size,Math.max(63,Math.min(165,o.w*unit-2))));
     }
+    return labels;
+  }
+  // Prefer a clear spot beside the visitor over covering the next person in line.
+  function marker(ctx,p,unit,width,height,hits,labels){
+    const x=p.x*unit,y=p.y*unit,r=Math.max(unit*.27,8);
+    const text=number(p.id);
+    ctx.font='600 12px Inter,"Microsoft YaHei",sans-serif';
+    const w=ctx.measureText(text).width/2+10,h=11;
+    const spots=[[0,-1],[1,0],[-1,0],[0,1]].map(([dx,dy])=>{
+      const tx=x+dx*(r+w+15),ty=y+dy*(r+h+15);
+      let cost=(tx<w||tx>width-w||ty<h||ty>height-h)?50:0;
+      for(const a of hits){
+        if(Math.abs(tx-a.x)<w+(a.radius||a.w/2)&&Math.abs(ty-a.y)<h+(a.radius||a.h/2))cost+=5;
+      }
+      for(const a of labels){
+        if(Math.abs(tx-a.x)<w+a.w/2&&Math.abs(ty-a.y)<h+a.h/2)cost++;
+      }
+      return {tx,ty,dx,dy,cost};
+    });
+    const {tx,ty,dx,dy}=spots.sort((a,b)=>a.cost-b.cost)[0];
+    const tag=pill(ctx,tx,ty,text,'#173849','white','#fff',12);
+    const ax=tag.x-dx*(tag.w/2-1),ay=tag.y-dy*(tag.h/2-1);
+    ctx.beginPath();ctx.moveTo(ax-dy*4,ay+dx*4);ctx.lineTo(ax-dx*5,ay-dy*5);
+    ctx.lineTo(ax+dy*4,ay-dx*4);ctx.fillStyle='#173849';ctx.fill();
+    hits.push({...tag,ids:[p.id]});
   }
   function symbol(ctx,p,unit,human,chosen){
     const x=p.x*unit,y=p.y*unit;
@@ -154,7 +180,7 @@
       const stats=heatOn?field.render(heat,f.people,unit):null;
       ctx.clearRect(0,0,width,height);
       routeLines(ctx,paths,unit);
-      stationNames(ctx,draft,unit);
+      const labels=stationNames(ctx,draft,unit);
       const human=mode==='people';
       if(human)for(const p of f.staff)Figures.draw(ctx,p,p.x*unit,p.y*unit,unit);
       const groups=new Map();
@@ -185,14 +211,7 @@
         const rect=pill(ctx,b.x,b.y,b.label,'#fff6e6','#924214','#deb586',12);
         hits.push({...rect,ids:b.ids});
       }
-      if(focus){
-        const x=focus.x*unit,y=focus.y*unit;
-        const up=y>unit*.3+44;
-        const dy=(up?-1:1)*(Math.max(unit*.27,8)+26);
-        const tag=pill(ctx,x,y+dy,number(focus.id),'#173849','white','#fff',12);
-        ctx.beginPath();ctx.moveTo(x-4,tag.y+(up?10:-10));ctx.lineTo(x,tag.y+(up?15:-15));ctx.lineTo(x+4,tag.y+(up?10:-10));ctx.fillStyle='#173849';ctx.fill();
-        hits.push({...tag,ids:[focus.id]});
-      }
+      if(focus)marker(ctx,focus,unit,width,height,hits,labels);
       return stats;
     }
     function pick(x,y,current){
