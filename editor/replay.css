@@ -3,7 +3,7 @@ header [data-act=run]{color:var(--mid);gap:5px;padding-inline:8px}
 header [data-act=run] .icon{fill:none}
 header [data-act=replay]{height:40px;padding-inline:14px}
 [data-act=replay].primary svg,#play-pause .icon{fill:currentColor;width:16px}
-#stale{color:#8f4718;border:1px solid #e4c290;background:#fff6df;font-size:13px}
+#stale{pointer-events:auto;color:#8f4718;border:1px solid #e4c290;background:#fff6df;font-size:13px}
 #stale:not([hidden])+.metric{display:none}
 #report .dialog-head button{margin-left:0}
 #report .dialog-head #go-replay{margin-left:auto;min-width:110px;font-size:14px;color:var(--dark)}
