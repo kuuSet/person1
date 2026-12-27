@@ -56,7 +56,7 @@
       if(p.error)issues.unshift({edgeId:e.id,message:View.pairName(d,e)+' 无法通行。'+p.error});
     }
   }
-  function show(keep=false){
+  function show(keep=false,editing=false){
     const d=draft();
     compute();
     $('#scene-name').textContent=d.name;
@@ -71,7 +71,7 @@
     status.title=issues.length?issues.map(p=>p.message).join('\n'):'查看静态通路与分段长度';
     View.objects(d,selection,mode,source,issues);
     View.routes(d,solution,selection,visible,mode);
-    Inspector.render(d,selection,solution,issues,keep);
+    Inspector.render(d,selection,solution,issues,keep,editing);
     guide();
   }
   function clearGesture(){
@@ -211,22 +211,7 @@
     // Keep the active control in place across focus changes within the panel.
     history.commit(next);
     save();
-    compute();
-    const nextFocus=el.name;
-    requestAnimationFrame(()=>{
-      if(selection!==o.id||!el.isConnected)return;
-      const focus=document.activeElement;
-      const targetName=focus.name;
-      const buttons=focus.closest('button');
-      if(buttons&&$('#inspector').contains(buttons)){
-        const after=()=>{if(el.isConnected)show(true);};
-        window.addEventListener('pointerup',()=>setTimeout(after,0),{once:true});
-        window.addEventListener('keyup',after,{once:true});
-        return;
-      }
-      show(true);
-      if(focus===el||targetName)$('#inspector [name="'+(targetName||nextFocus)+'"]')?.focus({preventScroll:true});
-    });
+    show(true,true);
   });
   function menu(open){
     $('#scene-menu').hidden=!open;

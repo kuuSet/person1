@@ -82,9 +82,22 @@
       </section>
       <section><h3>编辑提示</h3><small>拖入组件，或点选后在场地落位。按 R 旋转，Esc 取消。选择“连线”后依次点选起点和终点，或拖出箭头。点长度可检查与删除连线。</small></section>`;
   }
-  function render(d,id,result,issues,keep){
+  function render(d,id,result,issues,keep,editing){
     const o=byId(d,id),e=d.edges.find(z=>z.id===id),panel=document.querySelector('#inspector');
     const scroll=panel.scrollTop;
+    if(editing && o){
+      // Update derived text immediately without replacing inputs between pointerdown and click.
+      const shadow=document.createElement('div');
+      shadow.innerHTML=piece(d,o,result,issues);
+      panel.querySelector('.alerts')?.remove();
+      const warnings=shadow.querySelector('.alerts');
+      if(warnings)panel.querySelector('.actions').after(warnings);
+      const updated=shadow.querySelectorAll('.edge-row,.point');
+      panel.querySelectorAll('.edge-row,.point').forEach((old,i)=>old.replaceWith(updated[i]));
+      const fewer=panel.querySelector('[data-act=fewer]');
+      if(fewer)fewer.disabled=o.workers<=1;
+      return;
+    }
     panel.innerHTML=o?piece(d,o,result,issues):e?edge(d,e,result,issues):overview(d,result,issues,id==='checks');
     panel.scrollTop=keep?scroll:0;
   }
